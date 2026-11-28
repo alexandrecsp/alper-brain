@@ -2,6 +2,12 @@
 
 Each release lists what changed for a user of the plugin. **Migrates by itself** means the next command on an old brain or spec moves it to the new form; you do nothing.
 
+## 2.3.1
+
+### Fixed
+
+- **`/brain explore` retires duplicate entity notes even when the notes are current.** With no argument, explore now also picks a repository whose explored concept a term covers, so a brain whose notes already match the code still gets its duplicates retired. Before, it reported nothing to do and left them.
+
 ## 2.3.0
 
 ### New
