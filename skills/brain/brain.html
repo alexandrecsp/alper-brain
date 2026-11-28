@@ -625,8 +625,8 @@ const ForceLayout = (function () {
   const DEFAULTS = { center: 0.5, repel: 10, link: 0.5, dist: 60 };
   // the Forces panel both graphs show: each slider's key, label, min, max and step
   const SLIDERS = [['center', 'Center force', 0, 1, 0.01], ['repel', 'Repel force', 0, 20, 0.1], ['link', 'Link force', 0, 1, 0.01], ['dist', 'Link distance', 20, 400, 1]];
-  // the panel's sliders, each set to F's value
-  const slidersOf = (F) => SLIDERS.map(([k, l, min, max, step]) => `<label>${l}<b data-fv="${k}">${F[k]}</b><input type="range" data-force="${k}" min="${min}" max="${max}" step="${step}" value="${F[k]}"></label>`).join('');
+  // the panel's sliders (the four forces, or another layout's list of the same shape), each set to F's value
+  const slidersOf = (F, sliders = SLIDERS) => sliders.map(([k, l, min, max, step]) => `<label>${l}<b data-fv="${k}">${F[k]}</b><input type="range" data-force="${k}" min="${min}" max="${max}" step="${step}" value="${F[k]}"></label>`).join('');
   const simulation = (d3, nodes, links) => d3.forceSimulation(nodes)
     .force('link', d3.forceLink(links).id((d) => d.id))
     .force('charge', d3.forceManyBody().distanceMax(900))
@@ -640,7 +640,173 @@ const ForceLayout = (function () {
     sim.force('charge').strength(-F.repel * 12);
     sim.force('x').strength(F.center * 0.1); sim.force('y').strength(F.center * 0.1);
   };
-  return { DEFAULTS, SLIDERS, slidersOf, simulation, tune };
+  // The layouts the Notes graph picks from, each `{ build(d3, nodes, links, F, prev), tune(sim, F) }`: `build` gives the
+  // simulation with its forces set from F and each node started where `prev` (a Map of id to [x, y]) had it, `tune` sets the
+  // forces again when a slider moves. The free layout is the forces above, with new nodes on d3's phyllotaxis spiral.
+  const free = {
+    build: (d3, nodes, links, F, prev) => {
+      nodes.forEach((d) => { const p = prev.get(d.id); if (p) [d.x, d.y] = p; });
+      const sim = simulation(d3, nodes, links);
+      tune(sim, F);
+      return sim;
+    },
+    tune,
+  };
+  return { DEFAULTS, SLIDERS, slidersOf, simulation, tune, layouts: { free } };
+})();
+</script>
+
+<script>
+// ============================================================ RING GEOMETRY
+// The numbers the domain ring places the Notes graph's nodes by, as pure functions. A node is `{ id, kind }`, a term's kind
+// 'term'; a link joins two ids, each end an id or a node.
+const RingGeometry = (function () {
+  const idOf = (end) => (end !== null && typeof end === 'object' ? end.id : end);
+  // One breadth-first search from every term at once, over the links as undirected. Gives a Map of id to `{ hops, terms }`:
+  // the node's hops to the nearest term and the ids of the terms it reaches at that distance. A node no term reaches has no entry.
+  const hopsOf = (nodes, links) => {
+    const next = new Map(nodes.map((n) => [n.id, []]));
+    for (const l of links) { const a = idOf(l.source), b = idOf(l.target); next.get(a)?.push(b); next.get(b)?.push(a); }
+    const found = new Map(), queue = [];
+    for (const n of nodes) if (n.kind === 'term') { found.set(n.id, { hops: 0, terms: [n.id] }); queue.push(n.id); }
+    for (let i = 0; i < queue.length; i++) {
+      const from = found.get(queue[i]);
+      for (const id of next.get(queue[i])) {
+        if (!found.has(id)) { found.set(id, { hops: from.hops + 1, terms: [] }); queue.push(id); }
+        const to = found.get(id);
+        if (to.hops === from.hops + 1) for (const t of from.terms) if (!to.terms.includes(t)) to.terms.push(t);
+      }
+    }
+    return found;
+  };
+  // The terms in ring order, so related ones sit side by side. Two terms weigh 3 for a link between them and 1 for each
+  // note linking both. A greedy chain from the most related term lays them out, then swaps follow while the weighted
+  // distance around the ring falls.
+  const ringOrder = (terms, links) => {
+    const n = terms.length;
+    if (n < 3) return terms.slice();
+    const at = new Map(terms.map((t, i) => [t.id, i]));
+    const weight = Array.from({ length: n }, () => new Array(n).fill(0));
+    const bump = (a, b, by) => { if (a !== b) { weight[a][b] += by; weight[b][a] += by; } };
+    const reached = new Map();
+    for (const l of links) {
+      const a = at.get(idOf(l.source)), b = at.get(idOf(l.target));
+      if (a !== undefined && b !== undefined) { bump(a, b, 3); continue; }
+      const [term, other] = a !== undefined ? [a, idOf(l.target)] : b !== undefined ? [b, idOf(l.source)] : [];
+      if (term === undefined) continue;
+      if (!reached.has(other)) reached.set(other, new Set());
+      reached.get(other).add(term);
+    }
+    for (const set of reached.values()) { const ts = [...set]; for (let i = 0; i < ts.length; i++) for (let j = i + 1; j < ts.length; j++) bump(ts[i], ts[j], 1); }
+    const total = weight.map((row) => row.reduce((x, y) => x + y, 0));
+    let last = total.indexOf(Math.max(...total));
+    const order = [last], left = new Set(terms.keys());
+    left.delete(last);
+    while (left.size) {
+      let best = null, top = -1;
+      for (const i of left) {
+        const score = weight[last][i] * 1000 + order.reduce((x, j) => x + weight[j][i], 0) * 10 + total[i] * 0.01;
+        if (score > top) { top = score; best = i; }
+      }
+      order.push(best); left.delete(best); last = best;
+    }
+    const cost = (o) => { let c = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) c += weight[o[i]][o[j]] * Math.min(j - i, n - (j - i)); return c; };
+    let current = cost(order);
+    for (let pass = 0, better = true; pass < 20 && better; pass++) {
+      better = false;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        [order[i], order[j]] = [order[j], order[i]];
+        const swapped = cost(order);
+        if (swapped < current - 1e-9) { current = swapped; better = true; } else [order[i], order[j]] = [order[j], order[i]];
+      }
+    }
+    return order.map((i) => terms[i]);
+  };
+  // A band's radius: band 1, 2 and 3 (three or more hops) sit one spacing further in each from the ring; band 0, no path to a term, is the centre.
+  const bandRadius = (band, ringRadius, spacing) => (band === 0 ? 0 : Math.max(0, ringRadius - band * spacing));
+  return { hopsOf, ringOrder, bandRadius };
+})();
+</script>
+
+<script>
+// ============================================================ DOMAIN RING LAYOUT
+// The Notes graph's second layout, `{ build(d3, nodes, links, F, prev), tune(sim, F) }` like ForceLayout's free one: the terms
+// pinned on an outer ring, every other node held in a band by its hops to the nearest term. `DEFAULTS` are its forces' values
+// in F: the ring's radius and the spacing between bands.
+const DomainRing = (function () {
+  const DEFAULTS = { ring: 260, band: 70 };
+  // the sliders the ring adds to the Forces panel, in ForceLayout's shape: key, label, min, max and step
+  const SLIDERS = [['ring', 'Ring radius', 100, 800, 1], ['band', 'Band spacing', 20, 250, 1]];
+  // how hard a note leans toward the angle of its nearest terms: weak, since the radial force does the real work
+  const LEAN = 0.06;
+  // a note's target radius, and the point on its band's circle at the angle it leans to (the middle for a note that leans nowhere)
+  const radiusOf = (F) => (d) => (d.kind === 'term' ? 0 : RingGeometry.bandRadius(d.band, F.ring, F.band));
+  const leanX = (F) => (d) => (d.lean == null ? 0 : Math.cos(d.lean) * radiusOf(F)(d));
+  const leanY = (F) => (d) => (d.lean == null ? 0 : Math.sin(d.lean) * radiusOf(F)(d));
+  const leanStrength = (d) => (d.kind !== 'term' && d.lean != null ? LEAN : 0);
+  // A chord joins two terms by a curve bowed toward the middle of the ring (its control point at BOW of the ends' midpoint), so chords
+  // between neighbours stay near the rim: its path, and `at(t)`, the point of its curve a fraction t of the way from `a` to `b`
+  // (where its verbs sit).
+  const BOW = 0.3;
+  const chord = (a, b) => {
+    const cx = ((a.x + b.x) / 2) * BOW, cy = ((a.y + b.y) / 2) * BOW;
+    const at = (t) => [(1 - t) ** 2 * a.x + 2 * t * (1 - t) * cx + t * t * b.x, (1 - t) ** 2 * a.y + 2 * t * (1 - t) * cy + t * t * b.y];
+    return { path: `M${a.x},${a.y}Q${cx},${cy} ${b.x},${b.y}`, at };
+  };
+  // The bands the guide circles and the legend name, each its number (as `band` on a node) and its name: no path is the small disc in the middle.
+  const BANDS = [[1, '1 hop'], [2, '2 hops'], [3, '3+ hops'], [0, 'no path']];
+  // a guide circle's radius: its band's, or for the disc in the middle a size that follows the spacing
+  const guideRadius = (band, F) => (band === 0 ? Math.min(22, Math.max(8, F.band * 0.3)) : RingGeometry.bandRadius(band, F.ring, F.band));
+  // a term stands on the ring at its `angle`, held there by `fx` and `fy`
+  const pin = (d, F) => { d.x = d.fx = F.ring * Math.cos(d.angle); d.y = d.fy = F.ring * Math.sin(d.angle); };
+  const layout = {
+    // The terms are pinned at even angles in ring order, the first at the top. Each other node is given, on the node, its
+    // `band` (its hops to a term, three standing for three or more, 0 for no path) and its `lean`, the mean angle of the
+    // terms it reaches at that distance (null for no path). A node with no place in `prev` starts on its band's circle at its
+    // lean, or in the middle.
+    build: (d3, nodes, links, F, prev) => {
+      const terms = RingGeometry.ringOrder(nodes.filter((d) => d.kind === 'term'), links);
+      const angleOf = new Map(terms.map((d, i) => [d.id, -Math.PI / 2 + (2 * Math.PI * i) / terms.length]));
+      const found = RingGeometry.hopsOf(nodes, links);
+      nodes.forEach((d, i) => {
+        if (d.kind === 'term') { d.angle = angleOf.get(d.id); pin(d, F); return; }
+        const h = found.get(d.id);
+        d.band = h ? Math.min(3, h.hops) : 0; d.lean = null;
+        if (h) {
+          const angles = h.terms.map((t) => angleOf.get(t)), mx = angles.reduce((s, a) => s + Math.cos(a), 0) / angles.length, my = angles.reduce((s, a) => s + Math.sin(a), 0) / angles.length;
+          if (Math.hypot(mx, my) > 1e-6) d.lean = Math.atan2(my, mx);
+        }
+        const p = prev.get(d.id), jitter = ((i * 37) % 30) - 15;
+        if (p) [d.x, d.y] = p;
+        else if (d.lean != null) { d.x = leanX(F)(d) + jitter; d.y = leanY(F)(d) + jitter; }
+        else { d.x = 2 * jitter; d.y = -2 * jitter; }
+      });
+      const sim = ForceLayout.simulation(d3, nodes, links);
+      // the notes stay inside the ring, clear of the terms on it
+      sim.force('contain', () => {
+        for (const d of nodes) {
+          if (d.kind === 'term') continue;
+          const at = Math.hypot(d.x, d.y), most = F.ring - 24 - d.r;
+          if (at > most && at > 0) { d.x *= most / at; d.y *= most / at; d.vx = 0; d.vy = 0; }
+        }
+      });
+      sim.force('radial', d3.forceRadial(radiusOf(F), 0, 0)).force('leanx', d3.forceX(leanX(F))).force('leany', d3.forceY(leanY(F)));
+      layout.tune(sim, F);
+      return sim;
+    },
+    // the free forces, but terms add no repel and the springs run at half strength; the radial force holds a note in its band.
+    // The terms are pinned again at the ring's radius, so the Ring radius slider moves them.
+    tune: (sim, F) => {
+      ForceLayout.tune(sim, F);
+      for (const d of sim.nodes()) if (d.kind === 'term') pin(d, F);
+      sim.force('charge').strength((d) => (d.kind === 'term' ? 0 : -F.repel * 12));
+      sim.force('link').strength((l) => Math.min(1, F.link / Math.max(1, Math.min(l.source.deg, l.target.deg))));
+      sim.force('radial').radius(radiusOf(F)).strength((d) => (d.kind === 'term' ? 0 : d.band ? 0.7 : 0.25));
+      sim.force('leanx').x(leanX(F)).strength(leanStrength);
+      sim.force('leany').y(leanY(F)).strength(leanStrength);
+    },
+  };
+  return { DEFAULTS, SLIDERS, BANDS, guideRadius, chord, layout };
 })();
 </script>
 
@@ -1193,19 +1359,26 @@ App.register('overview', {
 // Notes graph screen (#/notes), after Obsidian's graph view: a free force-directed layout of notes and links under four
 // tunable forces (center, repel, link strength, link distance), so linked notes cluster by themselves and orphans drift
 // to the rim. Notes are circles sized by link degree, coloured from the theme by repository ('shared' for shared notes) or by
-// type; ghosts are dashed circles, cross-repository links dashed lines.
+// type; ghosts are dashed circles, cross-repository links dashed lines. A Free | Ring switch picks the layout (kept with the
+// toggles): the ring, DomainRing, pins the domain terms on an outer ring and holds each note in a band by its hops to a term; with
+// no pick the screen opens in the ring when the brain holds a term. Colours, marks, toggles and labels are shared by both.
+// The ring also draws a link between two terms as a chord, guide circles naming each band with its count of notes, its terms as
+// rounded squares named outside the ring, a legend section counting the bands, and the Ring radius and Band spacing sliders.
 (function () {
   const ACCENT = 'var(--accent)', GREY = 'var(--muted)', GHOST = 'var(--muted)';
-  const F = { cross: true, ghosts: true, labels: true, by: 'repo', ...ForceLayout.DEFAULTS };
+  const F = { cross: true, ghosts: true, labels: true, by: 'repo', layout: null, ...ForceLayout.DEFAULTS, ...DomainRing.DEFAULTS };
   // the toggles and forces are this viewer's preference, kept across visits
   const KEY = 'brain.notes-graph';
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in F) if (k in s) F[k] = s[k]; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(F)); } catch {} };
-  let built = null, root, svg, zg, zoom, sim, cur;
+  let built = null, root, svg, zg, zoom, sim, cur, layoutKey = 'free';
   let nodes = [], links = [], repos = [], nbr = new Map(), typeCol = null, typeCount = new Map(), crossCount = 0;
-  let linkSel, nodeSel, labSel, coSel, verbLayer, verbSel, byDeg = [], nodeById = new Map(), hover = null;
+  let bandCount = new Map(), guideSel, guideLabSel;
+  let linkSel, chordSel, nodeSel, labSel, termLabSel, coSel, verbLayer, verbSel, byDeg = [], nodeById = new Map(), hover = null;
   // every node is a circle centred on its point, of radius h
   const circ = (g, h) => g.append('circle').attr('r', h);
+  // a term on the ring is a rounded square centred on its point, of half-side h and corner radius rx
+  const square = (g, h, rx) => g.append('rect').attr('x', -h).attr('y', -h).attr('width', 2 * h).attr('height', 2 * h).attr('rx', rx);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const cc = (slug) => (slug === 'shared' ? GREY : cur.repoColor(slug));
   const fillOf = (d) => (d.kind === 'ghost' ? GHOST : F.by === 'repo' ? cc(d.cluster) : typeCol(d.n.type));
@@ -1221,7 +1394,7 @@ App.register('overview', {
     .np-sw { width:24px; height:14px; border-radius:99px; background:var(--line-2); position:relative; transition:background .12s; }
     .np-sw i { position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; background:var(--muted); transition:transform .12s; }
     .np-tgl.on .np-sw { background:var(--accent); } .np-tgl.on .np-sw i { transform:translateX(10px); background:var(--bg); }
-    .np-legend { position:absolute; left:14px; bottom:14px; width:230px; max-height:46%; display:flex; flex-direction:column; padding:10px 6px 8px 12px; }
+    .np-legend { position:absolute; left:14px; bottom:14px; width:230px; max-height:56%; display:flex; flex-direction:column; padding:10px 6px 8px 12px; }
     .np-legend .rows { overflow-y:auto; padding-right:6px; margin-top:6px; }
     .np-row { display:flex; align-items:center; gap:8px; padding:3px 6px; border-radius:7px; font-size:12px; }
     .np-row.click { cursor:pointer; } .np-row.click:hover { background:var(--hover); } .np-row.on { background:var(--accent-soft); }
@@ -1238,22 +1411,25 @@ App.register('overview', {
     root.innerHTML = `<style>${CSS}</style>
       <div class="np-bar">
         <div class="panel np-tgls">${[['cross', 'Cross links'], ['ghosts', 'Ghosts'], ['labels', 'Labels']].map(([k, l]) => `<button class="np-tgl" data-tg="${k}"><span class="np-sw"><i></i></span>${l}</button>`).join('')}</div>
+        <div class="seg text-[12px]"><button data-layout="free">Free</button><button data-layout="ring">Ring</button></div>
         <div class="seg text-[12px]"><button data-cb="repo">Repo</button><button data-cb="type">Type</button></div>
         <button class="btn text-[12px]" data-fit>Fit</button>
         <span class="mono faint text-[11px]" data-stats></span>
       </div>
       <div class="panel np-legend"></div>
-      <div class="panel np-forces"><div class="eyebrow">Forces</div>${ForceLayout.slidersOf(F)}</div>
+      <div class="panel np-forces"><div class="eyebrow">Forces</div><div class="np-ring-forces"></div>${ForceLayout.slidersOf(F)}</div>
       <div class="np-hint">Click a node to focus it and see details. Drag to move, scroll to zoom, click empty space to reset.</div>`;
     svg = d3.select(root).insert('svg', ':first-child');
     zg = svg.append('g');
     // the focus callouts, in screen space over the zoomed graph
     coSel = svg.append('g').style('pointer-events', 'none');
-    zoom = d3.zoom().scaleExtent([0.08, 6]).on('zoom', (e) => { zg.attr('transform', e.transform); placeLater(); });
+    zoom = d3.zoom().scaleExtent([0.08, 6]).on('zoom', (e) => { zg.attr('transform', e.transform); if (guideLabSel) scaleGuides(); placeLater(); });
     svg.call(zoom).on('dblclick.zoom', null).on('click', () => cur.select(null));
     root.addEventListener('click', (e) => {
-      const t = e.target.closest('[data-tg],[data-cb],[data-fit]'); if (!t) return;
-      if (t.dataset.tg) F[t.dataset.tg] = !F[t.dataset.tg];
+      const t = e.target.closest('[data-tg],[data-cb],[data-fit],[data-layout]'); if (!t) return;
+      // another layout starts from nothing: the nodes are placed again
+      if (t.dataset.layout) { if (t.dataset.layout !== layoutKey) { F.layout = t.dataset.layout; build(cur.D, true); } }
+      else if (t.dataset.tg) F[t.dataset.tg] = !F[t.dataset.tg];
       else if (t.dataset.cb) F.by = t.dataset.cb;
       else fit(true);
       save(); style(); legend();
@@ -1261,20 +1437,27 @@ App.register('overview', {
     // a slider retunes its force and reheats the simulation, so the graph moves to its new balance
     root.addEventListener('input', (e) => {
       const k = e.target.dataset && e.target.dataset.force; if (!k) return;
-      F[k] = +e.target.value; save(); tune(); sim.alpha(0.5).restart(); style();
+      F[k] = +e.target.value; save(); tune(); draw(); sim.alpha(0.5).restart(); style();
     });
   }
 
-  const tune = () => ForceLayout.tune(sim, F);
+  // each value of the switch with the layout it builds the graph by (a Strategy)
+  const LAYOUTS = { free: ForceLayout.layouts.free, ring: DomainRing.layout };
+  const layout = () => LAYOUTS[layoutKey];
+  const layoutName = (D) => (LAYOUTS[F.layout] ? F.layout : D.notes.some((n) => n.type === 'term') ? 'ring' : 'free');
+  const tune = () => layout().tune(sim, F);
+  // a term sits where the ring pins it; the other nodes can be dragged
+  const pinned = (d) => layoutKey === 'ring' && d.kind === 'term';
 
-  function build(D) {
+  function build(D, fresh) {
     if (sim) sim.stop();
     zg.selectAll('*').remove();
     const clusterOf = (n) => (n.shared ? 'shared' : n.repos[0] || 'shared');
     const byId = new Map();
-    const prev = new Map(nodes.map((d) => [d.id, [d.x, d.y]]));
+    const prev = new Map(fresh ? [] : nodes.map((d) => [d.id, [d.x, d.y]]));
     nodes = []; links = []; nbr = new Map();
-    D.notes.forEach((n) => { const d = { id: n.id, kind: 'note', cluster: clusterOf(n), n, deg: 0 }; byId.set(d.id, d); nodes.push(d); });
+    layoutKey = layoutName(D);
+    D.notes.forEach((n) => { const d = { id: n.id, kind: n.type === 'term' ? 'term' : 'note', cluster: clusterOf(n), n, deg: 0 }; byId.set(d.id, d); nodes.push(d); });
     D.ghosts.forEach((g) => { const d = { id: g, kind: 'ghost', votes: {}, deg: 0 }; byId.set(g, d); nodes.push(d); });
     // one edge per linked pair; it carries the verb of each relation of its notes, with the note that holds it
     const pairs = new Map();
@@ -1286,52 +1469,75 @@ App.register('overview', {
     }));
     nodes.filter((d) => d.kind === 'ghost').forEach((d) => { d.cluster = Object.entries(d.votes).sort((x, y) => y[1] - x[1])[0]?.[0] || 'shared'; });
     crossCount = 0;
-    pairs.forEach(({ a, b, verbs }) => { a.deg++; b.deg++; const kind = a.cluster === b.cluster ? 'intra' : 'cross'; if (kind === 'cross') crossCount++; links.push({ source: a.id, target: b.id, kind, verbs }); });
-    nodes.forEach((d) => { d.r = d.kind === 'ghost' ? Math.min(8, 4 + Math.sqrt(d.deg) * 0.8) : Math.min(11, 3.5 + Math.sqrt(d.deg) * 1.7); });
+    // in the ring a link between two terms is a chord, drawn across the ring instead of a line
+    pairs.forEach(({ a, b, verbs }) => { a.deg++; b.deg++; const chord = layoutKey === 'ring' && a.kind === 'term' && b.kind === 'term', kind = chord || a.cluster === b.cluster ? 'intra' : 'cross'; if (kind === 'cross') crossCount++; links.push({ source: a.id, target: b.id, kind, verbs, chord }); });
+    nodes.forEach((d) => { d.r = pinned(d) ? Math.min(17, 11 + Math.sqrt(d.deg) * 1.2) : d.kind === 'ghost' ? Math.min(8, 4 + Math.sqrt(d.deg) * 0.8) : Math.min(11, 3.5 + Math.sqrt(d.deg) * 1.7); });
 
     // the legend's repositories, largest first
-    repos = [...d3.rollup(nodes, (v) => v.filter((d) => d.kind === 'note').length, (d) => d.cluster)].map(([slug, count]) => ({ slug, count })).sort((a, b) => b.count - a.count);
-    // a reload keeps each note where it was; new notes start on d3's phyllotaxis spiral
+    repos = [...d3.rollup(nodes, (v) => v.filter((d) => d.kind !== 'ghost').length, (d) => d.cluster)].map(([slug, count]) => ({ slug, count })).sort((a, b) => b.count - a.count);
     nodes.forEach((d) => {
-      const p = prev.get(d.id); if (p) [d.x, d.y] = p;
       // a note named after its repository ('shop-checkout' in shop) is labelled without the prefix colour already gives;
       // the full name stays in the tooltip and the panel
       const pre = d.cluster + '-', s = d.id.startsWith(pre) && d.id.length > pre.length ? d.id.slice(pre.length) : d.id;
       d.label = s.length > 28 ? s.slice(0, 27) + '…' : s;
     });
-    byDeg = nodes.slice().sort((a, b) => b.deg - a.deg);
+    // the terms on the ring are labelled apart, outside it; every other node by the label rules
+    const termsOnRing = nodes.filter(pinned), plain = nodes.filter((d) => !pinned(d));
+    byDeg = plain.slice().sort((a, b) => b.deg - a.deg);
     nodeById = byId;
     links.forEach((l) => { for (const [a, b] of [[l.source, l.target], [l.target, l.source]]) { if (!nbr.has(a)) nbr.set(a, new Set()); nbr.get(a).add(b); } });
     const types = [...new Set(D.notes.map((n) => n.type))].sort();
     typeCol = (t) => Theme.color(Math.max(0, types.indexOf(t)));
     typeCount = d3.rollup(D.notes, (v) => v.length, (n) => n.type);
 
-    sim = ForceLayout.simulation(d3, nodes, links);
-    tune();
+    // a reload keeps each note where it was; new notes start where the layout puts them
+    sim = layout().build(d3, nodes, links, F, prev);
     // most of the settling happens off screen; the rest plays out live, as Obsidian's graph does
     for (let i = 0; i < (prev.size ? 0 : 160); i++) sim.tick();
     sim.alpha(prev.size ? 0.05 : 0.3).on('tick', draw).restart();
 
-    // dom
-    linkSel = zg.append('g').style('pointer-events', 'none').selectAll('line').data(links).join('line')
+    // the ring's own sliders show in the ring only
+    root.querySelector('.np-ring-forces').innerHTML = layoutKey === 'ring' ? ForceLayout.slidersOf(F, DomainRing.SLIDERS) : '';
+    // the notes in each band (a ghost is not a note), by the `band` the ring gave them
+    bandCount = new Map(DomainRing.BANDS.map(([b]) => [b, 0]));
+    if (layoutKey === 'ring') nodes.filter((d) => d.kind === 'note').forEach((d) => bandCount.set(d.band, bandCount.get(d.band) + 1));
+
+    // dom: the guide circles go underneath everything, quiet in the theme's line colour, each named with its band and count
+    const bands = layoutKey === 'ring' ? DomainRing.BANDS : [];
+    guideSel = zg.append('g').style('pointer-events', 'none').selectAll('circle.np-guide').data(bands).join('circle').attr('class', 'np-guide')
+      .attr('fill', 'none').attr('stroke-width', 1.2).style('stroke', 'var(--line-2)').attr('stroke-dasharray', ([b]) => (b === 0 ? '2 3' : null));
+    guideLabSel = zg.append('g').style('pointer-events', 'none').selectAll('text.np-guide-lbl').data(bands).join('text').attr('class', 'np-lbl np-guide-lbl').attr('text-anchor', 'middle')
+      .style('fill', 'var(--faint)').attr('letter-spacing', '0.04em').text(([b, name]) => `${name} · ${bandCount.get(b)}`);
+    chordSel = zg.append('g').style('pointer-events', 'none').selectAll('path.np-chord').data(links.filter((l) => l.chord)).join('path').attr('class', 'np-chord')
+      .attr('fill', 'none').attr('stroke-width', 1.4).style('stroke', ACCENT);
+    linkSel = zg.append('g').style('pointer-events', 'none').selectAll('line').data(links.filter((l) => !l.chord)).join('line')
       .attr('stroke-dasharray', (l) => (l.kind === 'cross' ? '2 4' : null)).attr('stroke-width', 1);
     nodeSel = zg.append('g').selectAll('g').data(nodes).join('g').style('cursor', 'pointer')
       .on('mouseenter', (e, d) => { hover = d.id; style(); }).on('mouseleave', () => { hover = null; style(); })
       .on('click', (e, d) => { e.stopPropagation(); cur.select(d.kind === 'ghost' ? 'ghost' : 'note', d.id); })
       .call(d3.drag()
-        .on('start', (e, d) => { if (!e.active) sim.alphaTarget(0.25).restart(); d.fx = d.x; d.fy = d.y; })
-        .on('drag', (e, d) => { d.fx = e.x; d.fy = e.y; })
-        .on('end', (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = d.fy = null; }));
+        .on('start', (e, d) => { if (pinned(d)) return; if (!e.active) sim.alphaTarget(0.25).restart(); d.fx = d.x; d.fy = d.y; })
+        .on('drag', (e, d) => { if (pinned(d)) return; d.fx = e.x; d.fy = e.y; })
+        .on('end', (e, d) => { if (pinned(d)) return; if (!e.active) sim.alphaTarget(0); d.fx = d.fy = null; }));
     nodeSel.each(function (d) {
       const g = d3.select(this);
       const h = d.r;
-      circ(g, h + 4).attr('class', 'ring').attr('fill', 'none').attr('stroke-width', 2).style('display', 'none');
-      if (d.kind === 'ghost') circ(g, h + 3.5).attr('fill', 'none').style('stroke', 'var(--muted)').attr('stroke-width', 1).attr('stroke-dasharray', '2 2.5');
-      if (d.n && (d.n.draft || d.n.pending)) circ(g, h + 2).attr('fill', 'none').style('stroke', 'var(--text)').attr('stroke-width', 1).attr('stroke-dasharray', '3 2');
-      circ(g, h).attr('class', 'dot').attr('fill-opacity', d.kind === 'ghost' ? 0.55 : 0.9);
+      if (pinned(d)) {
+        // a term on the ring is a rounded square tinted by the accent
+        square(g, h + 5, 8).attr('class', 'ring').attr('fill', 'none').attr('stroke-width', 2).style('display', 'none');
+        square(g, h, 5).attr('class', 'term-dot').style('fill', 'color-mix(in srgb, var(--accent) 30%, var(--panel))').style('stroke', ACCENT).attr('stroke-width', 1.6);
+        if (d.n.draft || d.n.pending) square(g, h + 3, 7).attr('fill', 'none').style('stroke', 'var(--text)').attr('stroke-width', 1).attr('stroke-dasharray', '3 2');
+      } else {
+        circ(g, h + 4).attr('class', 'ring').attr('fill', 'none').attr('stroke-width', 2).style('display', 'none');
+        if (d.kind === 'ghost') circ(g, h + 3.5).attr('fill', 'none').style('stroke', 'var(--muted)').attr('stroke-width', 1).attr('stroke-dasharray', '2 2.5');
+        if (d.n && (d.n.draft || d.n.pending)) circ(g, h + 2).attr('fill', 'none').style('stroke', 'var(--text)').attr('stroke-width', 1).attr('stroke-dasharray', '3 2');
+        circ(g, h).attr('class', 'dot').attr('fill-opacity', d.kind === 'ghost' ? 0.55 : 0.9);
+      }
       g.append('title').text(d.kind === 'ghost' ? `${d.id} (not written yet)` : `${d.id} (${d.n.type})${d.n.description ? ': ' + d.n.description : ''}`);
     });
-    labSel = zg.append('g').style('pointer-events', 'none').selectAll('text').data(nodes).join('text').attr('class', 'np-lbl').attr('text-anchor', 'middle')
+    termLabSel = zg.append('g').style('pointer-events', 'none').selectAll('text.np-term-lbl').data(termsOnRing).join('text').attr('class', 'np-lbl np-term-lbl')
+      .attr('font-weight', 600).attr('dy', '0.35em').style('fill', 'var(--text)').text((d) => d.label);
+    labSel = zg.append('g').style('pointer-events', 'none').selectAll('text').data(plain).join('text').attr('class', 'np-lbl').attr('text-anchor', 'middle')
       .attr('font-style', (d) => (d.kind === 'ghost' ? 'italic' : null))
       .text((d) => d.label);
     verbLayer = zg.append('g').style('pointer-events', 'none');
@@ -1341,14 +1547,26 @@ App.register('overview', {
 
   function fit(animate) {
     const vis = nodes.filter((d) => d.kind !== 'ghost' || F.ghosts); if (!vis.length) return;
-    const x0 = d3.min(vis, (d) => d.x - d.r - 30), x1 = d3.max(vis, (d) => d.x + d.r + 30), y0 = d3.min(vis, (d) => d.y - d.r - 30), y1 = d3.max(vis, (d) => d.y + d.r + 30);
+    // the ring is fitted whole, with room outside it for the terms' names
+    const R = F.ring + 160, ring = layoutKey === 'ring';
+    const x0 = ring ? -R : d3.min(vis, (d) => d.x - d.r - 30), x1 = ring ? R : d3.max(vis, (d) => d.x + d.r + 30), y0 = ring ? -R : d3.min(vis, (d) => d.y - d.r - 30), y1 = ring ? R : d3.max(vis, (d) => d.y + d.r + 30);
     const w = root.clientWidth || 1000, h = root.clientHeight || 700, k = Math.min(w / (x1 - x0), h / (y1 - y0), 2) * 0.92;
     const t = d3.zoomIdentity.translate(w / 2 - ((x0 + x1) / 2) * k, h / 2 - ((y0 + y1) / 2) * k).scale(k);
     (animate ? svg.transition().duration(500) : svg).call(zoom.transform, t);
   }
 
+  // the guide labels keep their size on screen, sitting just above their circle
+  function scaleGuides() {
+    const k = d3.zoomTransform(svg.node()).k;
+    guideLabSel.attr('font-size', 10.5 / k).attr('stroke-width', 3 / k).attr('dy', -4 / k);
+  }
+
   function draw() {
+    guideSel.attr('r', ([b]) => DomainRing.guideRadius(b, F));
+    guideLabSel.attr('x', 0).attr('y', ([b]) => -DomainRing.guideRadius(b, F));
+    scaleGuides();
     linkSel.attr('x1', (l) => l.source.x).attr('y1', (l) => l.source.y).attr('x2', (l) => l.target.x).attr('y2', (l) => l.target.y);
+    chordSel.attr('d', (l) => DomainRing.chord(l.source, l.target).path);
     nodeSel.attr('transform', (d) => `translate(${d.x},${d.y})`);
     placeVerbs();
     placeLater();
@@ -1357,12 +1575,20 @@ App.register('overview', {
   // An edge shows the verbs of its relations only while one of its two notes is in focus (hovered or selected), each written
   // from the note that holds the relation: "billing issues invoice", whichever of the two is in focus.
   const verbsOf = (focus) => (focus ? links.filter((l) => linkOn(l) && (l.source.id === focus || l.target.id === focus) && l.verbs.length) : [])
-    .map((l) => ({ key: l.source.id + '|' + l.target.id, link: l, text: l.verbs.map((v) => `${nodeById.get(v.from).label} ${v.verb} ${(v.from === l.source.id ? l.target : l.source).label}`).join(' · ') }));
+    .map((l) => ({ key: l.source.id + '|' + l.target.id, link: l, focus, text: l.verbs.map((v) => `${nodeById.get(v.from).label} ${v.verb} ${(v.from === l.source.id ? l.target : l.source).label}`).join(' · ') }));
   const placeVerbs = () => {
     if (!verbSel) return;
     const k = d3.zoomTransform(svg.node()).k;
-    verbSel.attr('x', (v) => (v.link.source.x + v.link.target.x) / 2).attr('y', (v) => (v.link.source.y + v.link.target.y) / 2)
-      .attr('font-size', 10.5 / k).attr('stroke-width', 2.5 / k);
+    // each verb's point is worked out once for its x and its y
+    const spots = new Map(), spot = (v) => { if (!spots.has(v)) spots.set(v, verbAt(v.link, v.focus)); return spots.get(v); };
+    verbSel.attr('x', (v) => spot(v)[0]).attr('y', (v) => spot(v)[1]).attr('font-size', 10.5 / k).attr('stroke-width', 2.5 / k);
+  };
+  // The point a verb sits at: a fraction VERB_AT of the way along the edge from the node in focus to its far end (on the curve for
+  // a chord), so labels sit clear of the node however many edges meet there.
+  const VERB_AT = 0.65;
+  const verbAt = (l, focus) => {
+    const t = l.source.id === focus ? VERB_AT : 1 - VERB_AT;
+    return l.chord ? DomainRing.chord(l.source, l.target).at(t) : [l.source.x + (l.target.x - l.source.x) * t, l.source.y + (l.target.y - l.source.y) * t];
   };
   const linkOn = (l) => !((l.kind === 'cross' && !F.cross) || (!F.ghosts && (l.source.kind === 'ghost' || l.target.kind === 'ghost')));
 
@@ -1389,12 +1615,16 @@ App.register('overview', {
         if (focus) o = l.source.id === focus || l.target.id === focus ? 0.9 : 0.03;
         return o;
       });
+    // chords fade while a node that is not one of their ends is in focus; a term's name fades as its node does
+    chordSel.attr('stroke-opacity', (l) => (focus ? (l.source.id === focus || l.target.id === focus ? 0.9 : 0.04) : 0.45));
+    termLabSel.attr('opacity', (d) => (fset && !fset.has(d.id) ? 0.12 : match && !match(d) ? 0.18 : 1));
     verbSel = verbLayer.selectAll('text.np-verb').data(verbsOf(focus), (v) => v.key).join('text').attr('class', 'np-verb np-lbl')
       .attr('text-anchor', 'middle').attr('dy', '-0.3em').style('fill', 'var(--text)').text((v) => v.text);
     placeVerbs();
     root.querySelectorAll('[data-tg]').forEach((b) => b.classList.toggle('on', F[b.dataset.tg]));
     root.querySelectorAll('[data-fv]').forEach((b) => { b.textContent = F[b.dataset.fv]; });
     root.querySelectorAll('[data-cb]').forEach((b) => b.classList.toggle('on', F.by === b.dataset.cb));
+    root.querySelectorAll('[data-layout]').forEach((b) => b.classList.toggle('on', layoutKey === b.dataset.layout));
     root.querySelector('[data-stats]').textContent = `${cur.D.notes.length} notes · ${cur.D.ghosts.length} ghosts · ${repos.length} repositories`;
     styleLabels(fset, match, sel);
   }
@@ -1418,6 +1648,16 @@ App.register('overview', {
     const C = 80, grid = new Map(), cells = (b, f) => { for (let i = Math.floor(b[0] / C); i <= Math.floor(b[2] / C); i++) for (let j = Math.floor(b[1] / C); j <= Math.floor(b[3] / C); j++) f(i + ',' + j); };
     const hits = (b) => { let hit = false; cells(b, (c) => { if (!hit) hit = (grid.get(c) || []).some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]); }); return hit; };
     const add = (b) => cells(b, (c) => { if (!grid.has(c)) grid.set(c, []); grid.get(c).push(b); });
+    // the terms' names sit outside the ring along each term's angle, always shown and placed first
+    const TERM_FONT = 12.5;
+    termLabSel.each(function (d) {
+      const ca = Math.cos(d.angle), sa = Math.sin(d.angle), out = d.r * k + 9;
+      const sx = t.applyX(d.x) + ca * out, sy = t.applyY(d.y) + sa * out, w = d.label.length * TERM_FONT * 0.58 + 6;
+      const anchor = ca > 0.2 ? 'start' : ca < -0.2 ? 'end' : 'middle';
+      const x0 = anchor === 'start' ? sx : anchor === 'end' ? sx - w : sx - w / 2;
+      add([x0, sy - TERM_FONT * 0.7, x0 + w, sy + TERM_FONT * 0.7]);
+      d3.select(this).attr('x', d.x + (ca * out) / k).attr('y', d.y + (sa * out) / k).attr('text-anchor', anchor).attr('font-size', TERM_FONT / k).attr('stroke-width', 3 / k);
+    });
     const shown = new Map();
     const put = (d, pin, force) => {
       const fs = pin ? 11.5 : 10, w = d.label.length * fs * 0.56 + 6, sx = t.applyX(d.x), base = t.applyY(d.y) + d.r * k + 3 + fs * 0.8;
@@ -1426,7 +1666,7 @@ App.register('overview', {
       if (!force && hits(b)) return;
       add(b); shown.set(d, { pin, fs, base });
     };
-    if (fdOn) put(fdOn, true, true);
+    if (fdOn && !pinned(fdOn)) put(fdOn, true, true);
     const inCallout = (d) => fdOn && fset && fset.has(d.id);
     if (match) byDeg.forEach((d) => { if (!shown.has(d) && vis(d) && match(d) && !inCallout(d)) put(d, true, false); });
     if (F.labels && fade && !fdOn) byDeg.forEach((d) => { if (!shown.has(d) && vis(d) && !(cur.repo && d.cluster !== cur.repo) && !(match && !match(d))) put(d, false, false); });
@@ -1470,7 +1710,7 @@ App.register('overview', {
         if (more) items.push({ key: 'more' + side, side, path: null, x: col + side * PAD, y: list.at(-1).ly + ROW, text: `+${more} more`, more: true });
       }
     }
-    const g = coSel.selectAll('g').data(items, (i) => i.key).join((en) => { const g = en.append('g'); g.append('path'); g.append('text').attr('class', 'np-lbl'); return g; });
+    const g = coSel.selectAll('g.np-callout').data(items, (i) => i.key).join((en) => { const g = en.append('g').attr('class', 'np-callout'); g.append('path'); g.append('text').attr('class', 'np-lbl'); return g; });
     g.select('path').attr('d', (i) => i.path).attr('fill', 'none').style('stroke', 'var(--muted)').attr('stroke-width', 1).attr('stroke-opacity', 0.75);
     g.select('text').attr('x', (i) => i.x).attr('y', (i) => i.y).attr('dy', '0.35em').attr('text-anchor', (i) => (i.side === 1 ? 'start' : 'end'))
       .attr('font-size', 11).attr('stroke-width', 2.5).attr('font-style', (i) => (i.ghost ? 'italic' : null))
@@ -1482,13 +1722,18 @@ App.register('overview', {
     const rows = F.by === 'repo'
       ? repos.map((c) => `<div class="np-row click ${cur.repo === c.slug ? 'on' : ''}" ${c.slug === 'shared' ? '' : `data-repo="${esc(c.slug)}"`}><span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style="background:${cc(c.slug)}"></span><span class="truncate">${esc(c.slug)}</span><span class="mono faint ml-auto text-[11px]">${c.count}</span></div>`)
       : [...typeCount].sort((a, b) => b[1] - a[1]).map(([t, n]) => `<div class="np-row"><span class="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style="background:${typeCol(t)}"></span><span class="truncate">${esc(t)}</span><span class="mono faint ml-auto text-[11px]">${n}</span></div>`);
+    // the ring adds its terms to the marks, and the notes in each band, by hops to the nearest term
+    const sw = (inner) => `<svg width="14" height="14" style="width:14px;height:14px;flex:none">${inner}</svg>`, ring = layoutKey === 'ring';
+    const termRow = ring ? `<div class="flex items-center gap-2 muted">${sw('<rect x="1.5" y="1.5" width="11" height="11" rx="3" style="fill:color-mix(in srgb, var(--accent) 30%, var(--panel));stroke:var(--accent)" stroke-width="1.4"/>')}Domain term, on the ring<span class="mono faint ml-auto">${nodes.filter((d) => d.kind === 'term').length}</span></div>` : '';
+    const bandRows = DomainRing.BANDS.map(([b, name]) => `<div class="flex items-center gap-2 muted" data-band="${b}">${sw(`<circle cx="7" cy="7" r="${b === 0 ? 2.5 : 6.5 - (b - 1) * 1.8}" fill="none" style="stroke:var(--line-2)" stroke-width="1.2"${b === 0 ? ' stroke-dasharray="2 2"' : ''}/>`)}${name}<span class="mono faint ml-auto">${bandCount.get(b)}</span></div>`);
+    const bands = ring ? `<div class="mt-2 space-y-1 border-t pr-2 pt-2 text-[11.5px] hairline"><div class="eyebrow mb-1">Hops to the nearest term</div>${bandRows.join('')}</div>` : '';
     el.innerHTML = `<div class="flex items-center pr-2"><span class="eyebrow">${F.by === 'repo' ? 'Repositories' : 'Note types'}</span><span class="mono faint ml-auto text-[11px]">${D.notes.length}</span></div>
       <div class="rows">${rows.join('')}</div>
-      <div class="mt-2 space-y-1 border-t pr-2 pt-2 text-[11.5px] hairline">
-        <div class="flex items-center gap-2 muted"><svg width="14" height="14" style="width:14px;height:14px;flex:none"><circle cx="7" cy="7" r="5" fill="none" style="stroke:var(--muted)" stroke-dasharray="2 2.5"/></svg>Ghost, not written yet<span class="mono faint ml-auto">${D.ghosts.length}</span></div>
-        <div class="flex items-center gap-2 muted"><svg width="14" height="14" style="width:14px;height:14px;flex:none"><path d="M1 12L13 2" stroke="var(--muted)" stroke-dasharray="2 3"/></svg>Cross-repository link<span class="mono faint ml-auto">${crossCount}</span></div>
-        <div class="flex items-center gap-2 muted"><svg width="14" height="14" style="width:14px;height:14px;flex:none"><circle cx="7" cy="7" r="5.5" fill="none" style="stroke:var(--text)" stroke-dasharray="3 2"/></svg>Draft, not shared yet<span class="mono faint ml-auto">${D.notes.filter((n) => n.draft || n.pending).length}</span></div>
-      </div>`;
+      <div class="mt-2 space-y-1 border-t pr-2 pt-2 text-[11.5px] hairline">${termRow}
+        <div class="flex items-center gap-2 muted">${sw('<circle cx="7" cy="7" r="5" fill="none" style="stroke:var(--muted)" stroke-dasharray="2 2.5"/>')}Ghost, not written yet<span class="mono faint ml-auto">${D.ghosts.length}</span></div>
+        <div class="flex items-center gap-2 muted">${sw('<path d="M1 12L13 2" stroke="var(--muted)" stroke-dasharray="2 3"/>')}Cross-repository link<span class="mono faint ml-auto">${crossCount}</span></div>
+        <div class="flex items-center gap-2 muted">${sw('<circle cx="7" cy="7" r="5.5" fill="none" style="stroke:var(--text)" stroke-dasharray="3 2"/>')}Draft, not shared yet<span class="mono faint ml-auto">${D.notes.filter((n) => n.draft || n.pending).length}</span></div>
+      </div>${bands}`;
   }
 
   App.register('notes', {
