@@ -1,5 +1,5 @@
 // Test support: runs blocks of brain.html in Node over a stand-in for the browser's document. Used by brain-view.test.mjs,
-// domain-screen.test.mjs, page-data.test.mjs, notes-graph.test.mjs, note-copies.test.mjs and ring-geometry.test.mjs.
+// page-data.test.mjs, notes-graph.test.mjs, note-copies.test.mjs and ring-geometry.test.mjs.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -174,9 +174,8 @@ export const element = () => new Proxy({ innerHTML: '', value: '', querySelector
 })
 
 // App over a page of stand-in elements, one per id; `shown` gives the elements by id, `click` the page's click handler,
-// `location` the page's location, `Theme` its theme; `marked` gives the markdown back as it is. The draft form in the details panel holds `draft`'s values, by field name. With
-// `domain`, { fetch, viaServer, d3 }, the Domain screen's block is loaded as the page loads it, after the force layout.
-export const appOf = ({ draft = {}, hash = '#/b/team/overview', domain = null } = {}) => {
+// `location` the page's location, `Theme` its theme; `marked` gives the markdown back as it is. The draft form in the details panel holds `draft`'s values, by field name.
+export const appOf = ({ draft = {}, hash = '#/b/team/overview' } = {}) => {
   const shown = new Map(), listeners = new Map()
   const form = { querySelector: (selector) => ({ value: draft[selector.slice('[data-'.length, -1)] ?? '' }) }
   const document = {
@@ -191,9 +190,5 @@ export const appOf = ({ draft = {}, hash = '#/b/team/overview', domain = null } 
   const Theme = new Function(...names, `${section('THE THEME')}\nreturn Theme;`)(...browser)
   const marked = { parse: (text) => text }
   const App = new Function('Theme', 'BrainSource', 'marked', ...names, `${section('THE BRAIN VIEW')}\nreturn App;`)(Theme, BrainSource, marked, ...browser)
-  if (domain) {
-    const ForceLayout = new Function(`${section('THE FORCE LAYOUT')}\nreturn ForceLayout;`)()
-    new Function('App', 'ForceLayout', 'd3', 'fetch', 'viaServer', section('THE DOMAIN SCREEN'))(App, ForceLayout, domain.d3, domain.fetch, domain.viaServer)
-  }
   return { App, Theme, shown, location, click: (button) => listeners.get('click')({ target: { closest: (selector) => (selector.includes('data-draft-save') ? button : null) } }) }
 }
