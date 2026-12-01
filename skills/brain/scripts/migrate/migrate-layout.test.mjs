@@ -34,9 +34,13 @@ const legacyTeam = (at) => {
   put(join(at, 'timeline.json'), '{ "version": 1, "commits": [\n] }\n')
   put(join(at, 'shared/retry.md'), 'retry\n')
   put(join(at, 'repos/api/REPO.md'), CARD)
-  put(join(at, 'repos/api/limit.md'), 'limit\n')
+  put(join(at, 'repos/api/limit.md'), LIMIT)
+  put(join(at, 'repos/api/wide.md'), WIDE)
   put(join(at, 'repos/api/explored/x.md'), 'x v1\n')
 }
+// A note of the oldest layout, whose folder `repos/api/` gave its repository, and one that already names several.
+const LIMIT = '---\nname: limit\ndescription: The api caps requests\ntype: gotcha\n---\n\nlimit\n'
+const WIDE = '---\nname: wide\ndescription: Both sides agree\ntype: contract\nrepos: [api, web]\n---\n\nwide\n'
 // The old brain's pipeline work, in its `.brain/` (or `.sdd/`) folder.
 const pipeline = (dir) => {
   put(join(dir, 'drafts/d.md'), 'draft\n')
@@ -131,7 +135,27 @@ test('a legacy brain ends in the clusters layout after one run', () => {
   const { folder } = brainOf('legacy')
   const r = migrate(folder)
   assert.equal(r.status, 0, r.err)
-  assert.deepEqual(files(folder), ['CLAUDE.md', '.brain/notes/shared/limit.md', ...NEW_BRAIN].sort())
+  assert.deepEqual(files(folder), ['CLAUDE.md', '.brain/notes/repos/api/limit.md', '.brain/notes/shared/wide.md', ...NEW_BRAIN].sort())
+})
+
+test("a legacy brain's note keeps the repository its folder gave it, as its repos line", () => {
+  const { folder } = brainOf('legacy')
+  assert.equal(migrate(folder).status, 0)
+  assert.equal(readFileSync(join(folder, '.brain/notes/repos/api/limit.md'), 'utf8'), LIMIT.replace('type: gotcha\n', 'type: gotcha\nrepos: [api]\n'))
+})
+
+test("a legacy brain's note that already names its repositories keeps its repos line as it is", () => {
+  const { folder } = brainOf('legacy')
+  assert.equal(migrate(folder).status, 0)
+  assert.equal(readFileSync(join(folder, '.brain/notes/shared/wide.md'), 'utf8'), WIDE)
+})
+
+test("a legacy brain's dry run lists the repos line each note takes", () => {
+  const { folder } = brainOf('legacy')
+  const r = migrate(folder, '--dry-run')
+  assert.equal(r.status, 0, r.err)
+  assert.match(r.out, /^edit \.brain\/notes\/authored\/limit\.md: repos: \[api\]$/m)
+  assert.doesNotMatch(r.out, /wide\.md: repos/)
 })
 
 test('a brain with a .sdd folder ends in the clusters layout after one run', () => {
@@ -441,7 +465,7 @@ test('a draft whose target is in the legacy layout maps to its new path', () => 
   put(join(folder, '.brain/drafts/rec-old.md'), draftOf('record', 'shared/new.md', '[api]'))
   assert.equal(migrate(folder).status, 0)
   const targets = targetsOf(folder)
-  assert.deepEqual([targets['upd-old.md'], targets['rec-old.md']], ['notes/shared/limit.md', 'notes/repos/api/new.md'])
+  assert.deepEqual([targets['upd-old.md'], targets['rec-old.md']], ['notes/repos/api/limit.md', 'notes/repos/api/new.md'])
 })
 
 test("a delete draft of a notes-era brain targets the new path of its explored note", () => {

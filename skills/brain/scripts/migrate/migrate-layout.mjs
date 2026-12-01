@@ -96,6 +96,25 @@ for (const rel of oldFiles) {
   if (to === null) deletes.push(rel)
   else if (join(newRoot, to) !== join(teamDir, rel)) moves.push({ rel, to })
 }
+// In the oldest layout a note's folder, `repos/<slug>/`, gave its repository; notes/authored/ keeps none, so a note with no
+// `repos` line takes `repos: [<slug>]`, which the clusters move then homes in notes/repos/<slug>/.
+const frontOf = (text) => {
+  const lines = text.split(/\r?\n/)
+  return lines[0]?.trim() === '---' ? { lines, end: lines.findIndex((l, i) => i > 0 && l.trim() === '---') } : { lines, end: -1 }
+}
+const scopes = moves.flatMap(({ rel, to }) => {
+  const p = rel.split('/')
+  if (p[0] !== 'repos' || p.length !== 3 || p[2] === 'REPO.md' || !p[2].endsWith('.md')) return []
+  const { lines, end } = frontOf(readFileSync(join(teamDir, rel), 'utf8'))
+  return end > 0 && lines.slice(1, end).some((l) => /^repos:/.test(l)) ? [] : [{ to, slug: p[1] }]
+})
+const withRepos = (text, slug) => {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n'
+  const { lines, end } = frontOf(text)
+  if (end < 0) return `---${eol}repos: [${slug}]${eol}---${eol}${eol}${text}`
+  return [...lines.slice(0, end), `repos: [${slug}]`, ...lines.slice(end)].join(eol)
+}
+
 const taken = new Set()
 for (const { rel, to } of moves) {
   const dest = join(newRoot, to)
@@ -107,6 +126,7 @@ if (inPlace && existsSync(`${folder}/.brain`)) fail(`cannot rename .brain-local 
 const shown = (abs) => relativeTo(folder, abs)
 console.log(`Moving the ${old} brain in ${folder} into ${shown(newRoot)}/`)
 for (const { rel, to } of moves) console.log(`move ${rel} -> ${shown(join(newRoot, to))}`)
+for (const { to, slug } of scopes) console.log(`edit ${shown(join(newRoot, to))}: repos: [${slug}]`)
 for (const rel of deletes) console.log(`delete ${rel}`)
 for (const slug of snapshots) console.log(`remove ${shown(join(pipeline, 'snapshots', slug))}: through its clone, never moved`)
 if (sharesFolder && existsSync(join(teamDir, '.gitignore'))) console.log('edit .gitignore: drop the .brain/ and .sdd/ lines, since the new root commits its files')
@@ -150,6 +170,7 @@ if (!dry) {
     if (tracked.has(inGit(rel))) git('mv', '--', inGit(rel), relativeTo(gitCwd, dest))
     else renameSync(join(teamDir, rel), dest)
   }
+  for (const { to, slug } of scopes) writeFileSync(join(newRoot, to), withRepos(readFileSync(join(newRoot, to), 'utf8'), slug))
   for (const rel of deletes) {
     if (tracked.has(inGit(rel))) git('rm', '-q', '-f', '--', inGit(rel))
     else rmSync(join(teamDir, rel))
