@@ -13,9 +13,9 @@ The claims below were read from the tree at `30dd3f5`: file sizes, `skills/build
 | 1 | Move build's event loop into `sdd step` | open | |
 | 2 | Split the UI from the pipeline and the brain | open | |
 | 3 | Flatten the brain page's server | open | |
-| 4 | Move every migration into `/brain migrate` | decided 2026-12-01: `/brain migrate` is the only owner | |
+| 4 | Move every migration into `/brain migrate` | designed 2026-12-01 in [BRAIN-MIGRATE.md](BRAIN-MIGRATE.md); 3 open questions for the user | |
 | 5 | Cut agent-facing prose by what agents read | open | |
-| A | Remove the read-only Bash fallbacks, after the eval environment can write | eval writes fixed 2026-12-01; next, the user runs the build baseline | `93170d8` |
+| A | Remove the read-only Bash fallbacks, after the eval environment can write | eval writes fixed; baseline 1.00 on every build case, 2026-12-01; next, remove the fallbacks (with item 1) | `93170d8`, `7444940` |
 | G | Add evals for the `brain` skill | open | |
 | F | Find the script test that fails now and then in `check.mjs` | waiting on the next failure, which now names its test | |
 
@@ -97,6 +97,7 @@ The skill shrinks to a loop: run `sdd step`, do the action, pass its result back
    2. **Apply the fix. Done, 2026-12-01:** `evals/README.md`'s **Where they run** gives the `TMPDIR` rule and `env-sandbox-writes`; that case then scored 1.00 under WSL2, every probe `OK`. The CI workflow needs no change: on `ubuntu-24.04`, `/tmp` sits on the root filesystem.
    3. Reconsider the graders that `3f20bb4` moved off git results: with writes back, a grader can read a commit, a squash or a landing again. Keep the ones that grade calls; add git ones only where a call cannot show the result.
 2. Run the build evals on the current tree in that environment, `TMPDIR=~/eval-tmp ... --tag build --runs 2`: that is the new baseline (run by the user). Expect the scores to move, since builders now commit for real; a case that drops is first a grader to read, not a skill regression.
+   **Done, 2026-12-01,** at `7444940`, Claude Code 2.1.330, `--runs 2 -j 2`, $8.28 in 11 minutes: every build case 1.00, except `build-resume-squash` 0.75 in both runs. Its trace shows the agent landed the track (`landed: demo 001`), but through `node $S land $D --track demo`, which the grader's `sdd\.mjs\S*\s+land` missed. The grader now matches the command's arguments (`\sland\s+\S+\s+--track`), and matches one call in each of the two traces, so the baseline is **1.00 on every build case**. Its old 0.40 to 0.875 swings came from writes that failed and from this pattern, not from the skill.
 3. Remove the fallbacks from `build/SKILL.md` (**State**, **Locks**, step 10), `LAND.md` and `sdd` (`not written:`, the inline Context block).
 4. Run the evals again (run by the user) and compare with step 2.
 
