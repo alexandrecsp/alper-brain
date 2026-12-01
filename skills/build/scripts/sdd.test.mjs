@@ -5,7 +5,16 @@ import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { appendLine, assembleReview, commitKey, contextBlock, dispatch, findingMap, ids, land, mapRows, lock, markFinding, merged, next, readCap, readTracks, releaseOf, releasesToOffer, resolveSpec, resumeStep, setLine, specState, squash, ticketDigest, toFix, unanswered, unlock, verify } from './sdd.mjs'
+import { contextBlock, dispatch, next } from './sdd/agent-context.mjs'
+import { commitKey, squash, verify } from './sdd/close-milestone.mjs'
+import { land, merged } from './sdd/land.mjs'
+import { lock, unlock } from './sdd/locks.mjs'
+import { appendLine, ids, markFinding, resumeStep, setLine, toFix, unanswered } from './sdd/markdown-lines.mjs'
+import { releaseOf, releasesToOffer } from './sdd/release-branches.mjs'
+import { assembleReview, findingMap, mapRows } from './sdd/review.mjs'
+import { readCap, readTracks, resolveSpec } from './sdd/spec-folder.mjs'
+import { specState } from './sdd/spec-state.mjs'
+import { ticketDigest } from './sdd/ticket-digest.mjs'
 
 const put = (path, text) => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, text) }
 const milestone = ({ n, phase = 'none', squash = 'none', landed = 'none', buildsAfter = 'None', landsAfter = 'None', repo }) =>

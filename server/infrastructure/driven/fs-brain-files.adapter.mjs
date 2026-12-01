@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, watch, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { pathsOf, relativeTo } from '../../../skills/brain/scripts/layout.mjs'
+import { pathsOf, relativeTo } from '../../../shared/brain-paths.mjs'
 import { watchIgnore } from './watch-ignore.support.mjs'
 
 const POLL_MS = 2000

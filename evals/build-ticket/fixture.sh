@@ -1,6 +1,6 @@
 # A milestone of two tickets: 001 is built and committed, 002 is still todo and builds on it. The milestone's branch
 # is checked out, so a sandbox that cannot write git (WSL2) still reaches the builder; the spec is long enough that
-# reading all of it shows in scripts/agent-tokens.mjs.
+# reading all of it shows in scripts/measure-agent-tokens.mjs.
 PHASE=none
 REVIEW=''
 . "$(dirname "$0")/../_fixtures/brain.sh"

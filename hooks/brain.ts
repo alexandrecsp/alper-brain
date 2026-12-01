@@ -11,7 +11,7 @@ export type Files = {
   exists: (path: string) => Promise<boolean>
 }
 
-/** The pane's copy of the layout's paths in a brain's folder, relative to it: layout-copies.test.mjs checks it against layout.mjs. */
+/** The pane's copy of the layout's paths in a brain's folder, relative to it: shared/brain-paths-copies.test.mjs checks it against shared/brain-paths.mjs. */
 export const LAYOUT = {
   specs: '.local/specs',
   repoNotesRoot: 'notes/repos',

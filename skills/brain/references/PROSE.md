@@ -32,6 +32,6 @@ Every other part of these files (header lines, Implementation Decisions, Relies 
 
 ## Check
 
-Run `node <PROSE.md's folder>/../scripts/prose.mjs <path>...` on each file or folder you wrote. The script checks sentence length (rule 3), paragraph length (rule 9), semicolons and spaced dashes (rule 6) and nine wordy phrases (rule 2). It reads only the sentences the table names, by the file's shape: a note or draft, a card, a `spec.md`, a `milestone.md` or a ticket. It prints one `<path>:<line>` line per finding. When it finds no file of these shapes, it prints `prose: no note, card, …` and fails.
+Run `node <PROSE.md's folder>/../scripts/check-prose.mjs <path>...` on each file or folder you wrote. The script checks sentence length (rule 3), paragraph length (rule 9), semicolons and spaced dashes (rule 6) and nine wordy phrases (rule 2). It reads only the sentences the table names, by the file's shape: a note or draft, a card, a `spec.md`, a `milestone.md` or a ticket. It prints one `<path>:<line>` line per finding. When it finds no file of these shapes, it prints `prose: no note, card, …` and fails.
 
 Rewrite each flagged sentence. Then run the script again. When it prints `prose: ok`, read each sentence once against rules 1, 4, 5, 7 and 10, which the script cannot check. A brainstorm round has no file: before you send it, check each sentence against rules 3 and 4 yourself. Done when the script prints `prose: ok` and each sentence passes those rules.

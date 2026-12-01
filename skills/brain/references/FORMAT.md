@@ -36,7 +36,7 @@ The shape of the second brain: the team's notes on every repository, shared, and
 
 The `.gitignore` is `.brain/.gitignore` in every kind, the one line `.local/`, written by [SETUP.md](SETUP.md) and by the layout move: a file is shared unless it sits in `.local/`. The team shares the rest: the cards, the notes, research and the docs. Only this machine keeps `.local/`: what it learns reaches the team only as notes. A local brain's host also ignores the whole `.brain/`, by **Local brain**.
 
-`BRAIN.md` holds a `kind` frontmatter line, `standalone`, `embedded` or `local`, so no skill works the kind out; `scripts/schema.mjs` checks it against the git test of **Embedded brain** and **Local brain**. A `standalone` brain is `<repo>/.brain/`, its agent file at the repository's root. The Obsidian vault opens at `.brain/` itself, since Obsidian skips hidden folders, `.local/` with them.
+`BRAIN.md` holds a `kind` frontmatter line, `standalone`, `embedded` or `local`, so no skill works the kind out; `scripts/check-notes.mjs` checks it against the git test of **Embedded brain** and **Local brain**. A `standalone` brain is `<repo>/.brain/`, its agent file at the repository's root. The Obsidian vault opens at `.brain/` itself, since Obsidian skips hidden folders, `.local/` with them.
 
 Older brains had other layouts, which [MIGRATE.md](MIGRATE.md)'s **The layout move** lists.
 
@@ -46,7 +46,7 @@ The user works from the brain: it is one of the session's **working directories*
 
 A machine can hold several brains. Each one is a separate **knowledge base**, with its own notes, remote and `.brain/`: whatever the user keeps apart, such as a company, a client or a field. Brains are **isolated**: a run reads and writes one brain only, and never carries a note, spec or path from one brain into another. A **brain name** is the last segment of the brain's `git remote get-url origin` without `.git`, else the name of the folder holding `.brain/` (a brain's own folder is always named `.brain`, so its name never is), in kebab-case.
 
-When a skill finds an old layout, one of those MIGRATE.md's **The layout move** lists, it offers the move by it and stops until the move has run. It reads and writes nothing of the old layout. `scripts/layout.mjs` finds the brain and detects each old layout.
+When a skill finds an old layout, one of those MIGRATE.md's **The layout move** lists, it offers the move by it and stops until the move has run. It reads and writes nothing of the old layout. the plugin's `shared/brain-paths.mjs` finds the brain and detects each old layout.
 
 The **active brain** is an open folder's `.brain/` holding `BRAIN.md`, or an open folder that is that `.brain/`. When several are open, it is the one the user names in this conversation (such as `@side-projects` in a command's arguments), or else the one holding the primary working directory, or embedded in or local to the repository holding it; failing both, ask the user once per conversation. When none is open and no old layout is found, the session has no brain: a skill stops and tells the user to launch Claude in the folder holding the brain or run `/add-dir <folder>`, or to run `/brain setup` when they have no brain yet; only `commit`, `tdd` and `diagnose` run instead, by **With no brain open** in **The working repository**. Before stopping, when the primary working directory sits in a git repository, the skill offers to create a local brain there; given a yes, it runs the `brain` skill's `setup` with the local choice, then goes on in the brain it created.
 
@@ -157,28 +157,28 @@ A retried charge sends the first attempt's idempotency key, and the provider ans
 Related: [[invoice-event-contract]]
 ```
 
-- `name`: the file name without `.md`, in kebab-case, unique across the **whole brain** and not only its folder, since `[[name]]` resolves by it here and in Obsidian. A note naming one repository starts with its slug, as `billing-api-retry-idempotency`, so a folder listing groups it with its repository; the brain page's graph drops the prefix from the label, since the colour already shows the repository. A note naming several takes no prefix, and neither does a `term`, which is named for the business: `customer`, `ledger-account`. A new note a link already names keeps that name. `scripts/schema.mjs` warns about a name without its prefix, a `term` excepted, and does not fail on it, since a note's name changes only with every link to it.
+- `name`: the file name without `.md`, in kebab-case, unique across the **whole brain** and not only its folder, since `[[name]]` resolves by it here and in Obsidian. A note naming one repository starts with its slug, as `billing-api-retry-idempotency`, so a folder listing groups it with its repository; the brain page's graph drops the prefix from the label, since the colour already shows the repository. A note naming several takes no prefix, and neither does a `term`, which is named for the business: `customer`, `ledger-account`. A new note a link already names keeps that name. `scripts/check-notes.mjs` warns about a name without its prefix, a `term` excepted, and does not fail on it, since a note's name changes only with every link to it.
 - `description`: one line that stands alone. Recall judges relevance from it without opening the note.
 - `type`: one of the types below.
-- `layer`: `business` or `application`, worked out from the note's type and its `explored` line by **Layers**. Which types store the line is in **Layers**, and `scripts/schema.mjs` warns of a stored line that differs from the worked-out one.
+- `layer`: `business` or `application`, worked out from the note's type and its `explored` line by **Layers**. Which types store the line is in **Layers**, and `scripts/check-notes.mjs` warns of a stored line that differs from the worked-out one.
 - `repos`: on authored notes only, required, the registered slugs the note bears on, as `[billing-api]` or `[billing-api, web-app]`: one when the fact is about one repository, each one it holds for when it spans several. Recall finds a note for a repository by this line, so add a slug when another repository comes to rely on the fact. The note's folder follows the line, so a change to it moves the note, by [SYNC.md](SYNC.md)'s **Consolidate**. An explored note belongs to the repository whose folder holds it. A `term`'s line lists each repository its pairings name, once, and no other.
 - `explored`: on explored notes only, the short SHA of the commit the note was read at.
 - `aliases`: optional, 3 to 6 other words for the note's subject that its name and description leave out: business wording, the symptom a user reports, and the code's English terms. Recall ranks them like the description, so a search in other words still reaches the note. Write one `  - <alias>` line each under `aliases:`, as Obsidian does, or `[a, b]`.
-- `avoid`: on a `term` note only, optional, the words the domain avoids for the term, in the same list forms as `aliases`. A word on it is challenged wherever it names the term, and recall ranks it like the description. A pairing carries its own avoided words in its line. An `avoid` line on a `concept` is a legacy form: `scripts/schema.mjs` warns of it, and sync absorbs the note into a term.
+- `avoid`: on a `term` note only, optional, the words the domain avoids for the term, in the same list forms as `aliases`. A word on it is challenged wherever it names the term, and recall ranks it like the description. A pairing carries its own avoided words in its line. An `avoid` line on a `concept` is a legacy form: `scripts/check-notes.mjs` warns of it, and sync absorbs the note into a term.
 - `status` and `supersededBy`: on a superseded `decision` only, `status: superseded` and the name of the decision that replaced it, by **When a note stops being true**.
 
 | type | holds |
 |---|---|
 | `feature` | something a user, an operator or another system can do through the repository: who does it, what happens, and its rules. Explored only; always `business` |
 | `term` | one canonical term of the business, named once above every repository, with each repository's word for it, by **The term note**. Authored only, always `business`, always in `notes/domain/` |
-| `concept` | how a part of the system works. An authored one is always `application`: an authored `business` `concept` is the old form of a `term`, which `scripts/schema.mjs` warns of. An explored one is `business`, like every explored note |
+| `concept` | how a part of the system works. An authored one is always `application`: an authored `business` `concept` is the old form of a `term`, which `scripts/check-notes.mjs` warns of. An explored one is `business`, like every explored note |
 | `decision` | a choice and its reason: a product choice (`business`) or a technical one (`application`). |
 | `how-to` | what to do about a trap or a recurring task: surprising behaviour, a past incident and its lesson, or a procedure no script or doc in the repository runs |
 | `contract` | an interface between repositories (an API, event, queue or shared schema) with its producer and consumers. Its `repos` names at least two; always `application` |
 
 Write the `description` and the body in plain prose, by [PROSE.md](PROSE.md). The body states the fact first. A `decision` or `how-to` follows it with **Why:** and **How to apply:** lines; a procedure's steps follow its **How to apply:** line as a numbered list. Link every note it builds on or bears on with `[[name]]`: each link is an edge in the graph. A link to a note not written yet draws as a dashed node, marking a note worth writing.
 
-Any note can name what a link means in a `## Relations` section, which `scripts/notes.mjs` is the one parser of:
+Any note can name what a link means in a `## Relations` section, which the plugin's `shared/brain-notes.mjs` is the one parser of:
 
 ```markdown
 ## Relations
@@ -190,7 +190,7 @@ A **relation line** is `- <verb> [[<note>]]`. The verb is free, in the domain's 
 
 ### The term note
 
-A `term` keeps flat frontmatter, with `type: term` and `repos` listing the slugs its pairings name. Its body opens with the definition and the states the entity moves through, then holds a `## Pairings` section, and may hold `## Relations`, as any note may. `scripts/notes.mjs` is the one parser of both:
+A `term` keeps flat frontmatter, with `type: term` and `repos` listing the slugs its pairings name. Its body opens with the definition and the states the entity moves through, then holds a `## Pairings` section, and may hold `## Relations`, as any note may. the plugin's `shared/brain-notes.mjs` is the one parser of both:
 
 ```markdown
 ## Pairings
@@ -212,7 +212,7 @@ A note's **layer** names its reader:
 - **`business`**: what the product does and why, in the domain's words, for a product owner or a teammate on their first day. Every explored note is `business`.
 - **`application`**: how the system is built (its modules, data, interfaces and traps), for whoever changes the code.
 
-The layer is worked out, not written: a `feature`, a `term` and every explored note is `business`, and a `contract` and an authored `concept` is `application`. Only a `decision` and a `how-to` store a `layer` line, whose type leaves the layer open. `scripts/notes.mjs`'s `layerOf` and `STORES_LAYER` work it out for the scripts; `brain.html` holds a copy of both, since the page cannot import `notes.mjs`, and `note-copies.test.mjs` keeps the two alike.
+The layer is worked out, not written: a `feature`, a `term` and every explored note is `business`, and a `contract` and an authored `concept` is `application`. Only a `decision` and a `how-to` store a `layer` line, whose type leaves the layer open. `shared/brain-notes.mjs`'s `layerOf` and `STORES_LAYER` work it out for the scripts; `brain.html` holds a copy of both, since the page cannot import `brain-notes.mjs`, and `note-copies.test.mjs` keeps the two alike.
 
 A fact about both takes the layer of the reader who acts on it: a refund limit is `business`, the job that enforces it `application`.
 

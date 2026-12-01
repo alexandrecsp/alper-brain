@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks that the brain page handles every Phase word build's Phase table defines
-// (skills/build/SKILL.md, ## Phase): each one but `none` must be a key of skills/brain/brain.html's PHASE_LABEL,
+// (skills/build/SKILL.md, ## Phase): each one but `none` must be a key of skills/brain/page/brain.html's PHASE_LABEL,
 // so a new phase cannot ship that the page shows as idle.
 // Run: node scripts/check-phases.mjs   (exits 1 and lists each phase a reader misses)
 import { readFileSync } from 'node:fs'
@@ -20,11 +20,11 @@ if (!phases.length) {
   process.exit(1)
 }
 
-const labels = /const PHASE_LABEL = \{([^}]*)\}/.exec(read('skills/brain/brain.html'))?.[1] ?? ''
+const labels = /const PHASE_LABEL = \{([^}]*)\}/.exec(read('skills/brain/page/brain.html'))?.[1] ?? ''
 const keys = new Set([...labels.matchAll(/(\w+):/g)].map((m) => m[1]))
 
 const missing = [
-  ...phases.filter((p) => !keys.has(p)).map((p) => `skills/brain/brain.html PHASE_LABEL has no ${p}`),
+  ...phases.filter((p) => !keys.has(p)).map((p) => `skills/brain/page/brain.html PHASE_LABEL has no ${p}`),
 ]
 if (missing.length) {
   console.log(missing.join('\n'))

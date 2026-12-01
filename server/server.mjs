@@ -5,7 +5,7 @@
 // on a timer.
 import { randomBytes, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
-import { nameOf } from '../skills/brain/scripts/layout.mjs'
+import { nameOf } from '../shared/brain-paths.mjs'
 import { brainCopies as heldBrainCopies } from './application/services/brain-copies.service.mjs'
 import { addBrain } from './application/use-cases/add-brain.use-case.mjs'
 import { findMergeBase } from './application/use-cases/find-merge-base.use-case.mjs'

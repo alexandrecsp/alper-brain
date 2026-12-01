@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
-import { nameOf } from '../../../skills/brain/scripts/layout.mjs'
+import { nameOf } from '../../../shared/brain-paths.mjs'
 import { inMemoryBrainList } from '../../infrastructure/driven/in-memory-brain-list.adapter.mjs'
 import { addBrain } from './add-brain.use-case.mjs'
 

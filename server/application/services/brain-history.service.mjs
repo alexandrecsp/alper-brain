@@ -1,4 +1,4 @@
-import { layerOf, listOf, parse, placeOf } from '../../../skills/brain/scripts/notes.mjs'
+import { layerOf, listOf, parse, placeOf } from '../../../shared/brain-notes.mjs'
 
 // A note's place in a past commit's layout: the one before the clusters move kept authored notes in notes/authored/ and explored
 // ones in notes/exploration/<slug>/. Null for any other path.
@@ -12,7 +12,7 @@ const placeIn = (path) => placeOf(path) ?? oldPlaceOf(path)
 
 // The brain's history in the timeline's JSON shape, which the page's Activity reads: every committed change to a note, oldest commit first.
 // It reads the commits and each note's text at its commit through the brain history port, and a note's `type`, `layer` (worked out by `layerOf`, whether or not the commit stores it), `kind` and
-// `repos` through `notes.mjs`.
+// `repos` through `shared/brain-notes.mjs`.
 export const historyOf = async (history, root) => {
   // A note's file: an authored or explored note, never a repository's card.
   const isNote = (path) => path.endsWith('.md') && placeIn(path)?.card === false

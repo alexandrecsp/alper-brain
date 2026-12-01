@@ -13,7 +13,7 @@ The build cases run many turns: run them before changing `build`, `LAND.md`, `co
 
 ## Measuring a sub-agent's tokens
 
-`build-ticket` is the one case that dispatches a builder. Run it with `--keep-temp`, then pass each run's `tracePath` from the `--json` output to `node scripts/agent-tokens.mjs <trace.jsonl>...`: it prints each sub-agent's first-turn context, its turns and input, and which tool results it re-read most. Run it before changing an agent definition or a brief, and again after, over at least two runs each, since one run's cost moves by as much as a change saves. Without arguments it reads every transcript under `~/.claude/projects`, the real builds.
+`build-ticket` is the one case that dispatches a builder. Run it with `--keep-temp`, then pass each run's `tracePath` from the `--json` output to `node scripts/measure-agent-tokens.mjs <trace.jsonl>...`: it prints each sub-agent's first-turn context, its turns and input, and which tool results it re-read most. Run it before changing an agent definition or a brief, and again after, over at least two runs each, since one run's cost moves by as much as a change saves. Without arguments it reads every transcript under `~/.claude/projects`, the real builds.
 
 ## Weighing how builders are dispatched
 

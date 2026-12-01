@@ -1,10 +1,10 @@
-import { noteOf, placeOf } from '../../../skills/brain/scripts/notes.mjs'
+import { noteOf, placeOf } from '../../../shared/brain-notes.mjs'
 
 // The names a note's body links: `[[name]]`, `[[name|shown]]` and `[[name#heading]]` each link `name`.
 const linksOf = (body) => [...body.matchAll(/\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g)].map((m) => m[1].trim())
 
 // The brain's domain map in the JSON shape of `GET /api/brains/:id/domain`, from its files (path in the brain to text): a note of type
-// `term` is one term, and a note of type `decision` is listed on each term its body links. `notes.mjs` is the one parser of both.
+// `term` is one term, and a note of type `decision` is listed on each term its body links. `shared/brain-notes.mjs` is the one parser of both.
 export const domainMapOf = (files) => {
   const notes = Object.entries(files)
     .filter(([path]) => path.endsWith('.md') && placeOf(path)?.card === false)

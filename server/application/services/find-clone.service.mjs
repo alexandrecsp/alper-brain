@@ -1,4 +1,4 @@
-import { pathsOf, relativeTo } from '../../../skills/brain/scripts/layout.mjs'
+import { pathsOf, relativeTo } from '../../../shared/brain-paths.mjs'
 import { UnlinkedRepoError } from '../../domain/errors/unlinked-repo.error.mjs'
 import { findBrain } from './find-brain.service.mjs'
 
