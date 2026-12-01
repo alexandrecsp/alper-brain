@@ -17,7 +17,7 @@ The claims below were read from the tree at `30dd3f5`: file sizes, `skills/build
 | 5 | Cut agent-facing prose by what agents read | open | |
 | A | Remove the read-only Bash fallbacks, after the eval environment can write | eval writes fixed 2026-12-01; next, the user runs the build baseline | `93170d8` |
 | G | Add evals for the `brain` skill | open | |
-| F | Find the script test that fails now and then in `check.mjs` | open | |
+| F | Find the script test that fails now and then in `check.mjs` | waiting on the next failure, which now names its test | |
 
 ## 1. Move build's event loop into `sdd step`
 
@@ -115,6 +115,8 @@ Done with item 1, this work shrinks: most of the fallback prose sits in the buil
 **Change.** Run the script tests in a loop until one fails, with the full output kept: `node --test <files>` from `check.mjs`'s list, or `node --test --test-reporter=tap`. Find the test, then fix its cause by the `diagnose` skill (a race on a port, a temp folder, or git timing are the usual ones in `server/tests/`). A gate that fails at random trains everyone to rerun it.
 
 **Done when** the test is named, its cause is fixed, and 20 runs in a row pass.
+
+**Progress, 2026-12-01.** The script tests then passed 15 runs in a row, under the load of an eval run, so the cause sits outside the tests' own code. The cut name had a second cause: `node --test` prints the `spec` reporter, whose `test at <file>:<line>` sits above a long stack, beyond the last 30 lines. `check.mjs` now prints a failing run from its `failing tests:` summary, so the next failure names its test. One candidate, not confirmed: `server/tests/server-process.support.mjs`'s `freePort()` closes a port before the test binds it, and `node --test` runs files in parallel, so another file can take that port in between. When the next failure names a `server/tests/` test, bind port `0` and read the port back instead.
 
 ## Keep
 

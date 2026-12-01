@@ -21,6 +21,15 @@ const checks = [
   ['Agent Watcher pane tests', 'claude', ['plugin', 'test', '.']],
 ]
 
+// What a failing check prints: for `node --test`, its `failing tests:` summary, where each failing test's
+// `test at <file>:<line>` and name sit above its error, so a long stack never cuts the name; for any other output,
+// its last 30 lines.
+const failures = (out) => {
+  const lines = out.trim().split('\n')
+  const at = lines.findIndex((l) => /^\S*\s*failing tests:/.test(l))
+  return (at === -1 ? lines.slice(-30) : lines.slice(at, at + 200)).join('\n')
+}
+
 let failed = 0
 for (const [name, cmd, args] of checks) {
   const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' })
@@ -32,7 +41,7 @@ for (const [name, cmd, args] of checks) {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}`)
   if (!ok) {
     failed++
-    console.log(`${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n').slice(-30).join('\n'))
+    console.log(failures(`${r.stdout ?? ''}${r.stderr ?? ''}`))
   }
 }
 process.exit(failed ? 1 : 0)
