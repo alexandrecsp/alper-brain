@@ -117,6 +117,8 @@ Done with item 1, this work shrinks: most of the fallback prose sits in the buil
 
 **Done when** the test is named, its cause is fixed, and 20 runs in a row pass.
 
+**Second sighting, 2026-12-01, after spec 007:** `script tests` failed once, right after a change to an eval grader alone, then passed 9 runs in a row. Its name was lost again, this time to a `grep` on `check.mjs`'s output. Next time, keep `check.mjs`'s whole output.
+
 **Progress, 2026-12-01.** The script tests then passed 15 runs in a row, under the load of an eval run, so the cause sits outside the tests' own code. The cut name had a second cause: `node --test` prints the `spec` reporter, whose `test at <file>:<line>` sits above a long stack, beyond the last 30 lines. `check.mjs` now prints a failing run from its `failing tests:` summary, so the next failure names its test. One candidate, not confirmed: `server/tests/server-process.support.mjs`'s `freePort()` closes a port before the test binds it, and `node --test` runs files in parallel, so another file can take that port in between. When the next failure names a `server/tests/` test, bind port `0` and read the port back instead.
 
 ## Keep
