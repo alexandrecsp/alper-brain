@@ -13,7 +13,7 @@ The claims below were read from the tree at `30dd3f5`: file sizes, `skills/build
 | 1 | Move build's event loop into `sdd step` | open | |
 | 2 | Split the UI from the pipeline and the brain | open | |
 | 3 | Flatten the brain page's server | open | |
-| 4 | Move every migration into `/brain migrate` | designed 2026-12-01 in [BRAIN-MIGRATE.md](BRAIN-MIGRATE.md); 3 open questions for the user | |
+| 4 | Move every migration into `/brain migrate` | designed and decided 2026-12-01 in [BRAIN-MIGRATE.md](BRAIN-MIGRATE.md); a layout-move bug fixed; next, build its step 1 | `001194e`, `6d55ab7` |
 | 5 | Cut agent-facing prose by what agents read | open | |
 | A | Remove the read-only Bash fallbacks, after the eval environment can write | eval writes fixed; baseline 1.00 on every build case, 2026-12-01; next, remove the fallbacks (with item 1) | `93170d8`, `7444940` |
 | G | Add evals for the `brain` skill | open | |

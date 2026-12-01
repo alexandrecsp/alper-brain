@@ -86,11 +86,17 @@ Then one commit, `Moves the brain to layout <N>`, by the `commit` skill, as **Th
 
 One fixture per old shape, built by a script under `skills/brain/scripts/migrate/`, as `migrate-layout.test.mjs` builds them today. For each: `migrate.mjs` moves it, `check-notes.mjs` prints `schema: ok`, `layoutProblem` returns `null`, and a second run prints `Nothing to move`. One more test: every script entry that opens a brain exits with the stop line on a brain with no `layout` line.
 
-## Open questions for the user
+## Decisions (user, 2026-12-01)
 
-1. **Drop the spec-shape steps?** No spec on this machine uses a flat layout, a cross-track **Depends on** or an old branch name. Recommendation: delete them, as design 5 does. The risk: a teammate with a spec in flight from before tracks (2026-11-05) loses the move. Only the user knows whether such a teammate exists.
-2. **The `layout` line on current brains.** Recommendation: require it, so each current brain runs `/brain migrate` once. The other choice: treat "no line, but the clusters layout" as current. That saves one command, but keeps a layout sniff in `shared/`.
-3. **`demo-brain`.** It sits beside this repository in the `sdd` layout. Is it a fixture to keep old on purpose, or a brain to migrate?
+1. **The spec-shape steps go.** Flat specs, a cross-track **Depends on** and old branch names are deleted, not moved into `migrate`, as design 5 lists.
+2. **The `layout` line is required.** A brain in the clusters layout with no line fails the check once, and its `/brain migrate` only writes the two lines.
+3. **`demo-brain` was migrated**, by today's **The layout move**, on 2026-12-01: commit `17db1e3` in that repository.
+
+## What migrating `demo-brain` taught
+
+- **A real bug, found only on a real brain.** In the oldest layout a note took its repository from its folder, `repos/<slug>/`. The first move dropped it, so all 10 single-repository notes landed in `notes/shared/`. The tests passed because their fixture notes held one line and no frontmatter, and one test even expected the wrong home. Fixed in `6d55ab7`, test-first. For the **Tests** below: each fixture holds real notes, with frontmatter, of each type the old layout had.
+- **`git add -A -- <paths>` fails on a path the move deleted** (`BRAIN.md`, once moved), and stages nothing. **The layout move**'s step 8 names "every path the plan listed, old and new": stage the new root with `git add -A -- .brain` and the old paths with `git add -u` instead.
+- **The note types stay for `sync`.** After the move, `check-notes.mjs` still lists 15 findings: `gotcha` and `topic` types, missing `layer` lines, and names without their repository's prefix. They are the judgment step (design 4, step 4), drafts the user approves.
 
 ## Order of the work
 
