@@ -2,9 +2,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { contextBlock, dispatch, next } from './sdd/agent-context.mjs'
 import { commitKey, squash, verify } from './sdd/close-milestone.mjs'
 import { land, merged } from './sdd/land.mjs'
@@ -23,17 +24,17 @@ const ticket = ({ n, status = 'todo', deps = 'None', commit = 'none' }) =>
   `# Ticket ${n}: T${n}\n\n**Milestone:** 001 M\n\n**Status:** ${status}\n\n**Depends on:** ${deps}\n\n**Commit:** ${commit}\n\n## Notes\n`
 const spec = (lines) => `# Invoice export\n\n**Repos:** api, web\n\n**Key:** None\n\n**Depends on:** None\n\n**Brain notes:** None\n${lines ?? ''}\n## Problem Statement\n`
 
-// A brain in the `.brain/` layout: its root is the `.brain/` folder holding BRAIN.md.
+// A brain in the `.brain/` layout: its root is the `.brain/` folder holding BRAIN.md, which holds both layout lines.
 const brain = () => {
   const b = join(mkdtempSync(join(tmpdir(), 'sdd-')), '.brain')
-  put(join(b, 'BRAIN.md'), '# Brain\n')
+  put(join(b, 'BRAIN.md'), '---\nlayout: 1\n---\n# Brain\n')
+  put(join(b, '.local/config.json'), '{ "layout": 1 }\n')
   return b
 }
 
-// `old` writes the one-folder layout instead: specs/ in the brain's root, its milestones under milestones/.
-const twoTracks = (b, { apiM1 = {}, apiM2 = {}, webM1 = {}, webT = {}, old = false } = {}) => {
-  const s = join(b, old ? 'specs' : '.local/specs', '004-invoice-export')
-  const at = (...parts) => join(s, ...(old ? ['milestones'] : []), ...parts)
+const twoTracks = (b, { apiM1 = {}, apiM2 = {}, webM1 = {}, webT = {} } = {}) => {
+  const s = join(b, '.local/specs', '004-invoice-export')
+  const at = (...parts) => join(s, ...parts)
   put(join(s, 'spec.md'), spec('\n**Base:** api@main, web@main\n'))
   const a1 = at('api/001-expand')
   put(join(a1, 'milestone.md'), milestone({ n: '001', ...apiM1 }))
@@ -64,7 +65,6 @@ test('parses ids, resume steps and unanswered escalations', () => {
 
 test('a fresh spec: api is dispatchable, web waits on the api milestone it builds after', () => {
   const st = specState(twoTracks(brain()), { useGit: false })
-  assert.equal(st.layout, 'tracks')
   assert.deepEqual(st.base, { api: 'main', web: 'main' })
   assert.equal(st.allTodo, true)
   assert.deepEqual(st.dispatchable, [{ track: 'api', milestone: '001', ticket: '001' }])
@@ -131,39 +131,10 @@ test('a Builds after also orders the landing', () => {
   assert.equal(ms(st, 'web', '001').landable, false)
 })
 
-test("a ticket's Depends on another track's ticket, from before Builds after, holds its milestone and lists its migration", () => {
-  const st = specState(twoTracks(brain(), { webM1: { buildsAfter: 'None' }, webT: { deps: 'api/002' } }), { useGit: false })
-  assert.deepEqual(ms(st, 'web', '001').waitsOn, ['api/002'])
-  assert.deepEqual(st.migrate, [{ milestone: 'web/001', buildsAfter: ['api/002'] }])
-  assert.deepEqual(specState(twoTracks(brain()), { useGit: false }).migrate, [])
-})
-
-test('reads the flat layout, its track from each Repo line', () => {
-  const b = brain()
-  const s = join(b, '.local/specs/002-old')
-  put(join(s, 'spec.md'), spec())
-  put(join(s, '001-a/milestone.md'), milestone({ n: '001', repo: 'api' }))
-  put(join(s, '001-a/001-t.md'), ticket({ n: '001' }))
-  put(join(s, '002-b/milestone.md'), milestone({ n: '002', repo: 'web' }))
-  put(join(s, '002-b/002-t.md'), ticket({ n: '002', deps: '001' }))
-  const st = specState(s, { useGit: false })
-  assert.equal(st.layout, 'flat')
-  assert.deepEqual(st.tracks.map((t) => t.slug), ['api', 'web'])
-  assert.deepEqual(ms(st, 'web', '002').waitsOn, ['api/001'])
-})
-
-test('readTracks finds the tracks and the flat milestones straight in a spec folder', () => {
-  const tracks = readTracks(twoTracks(brain()))
-  assert.equal(tracks.layout, 'tracks')
-  assert.deepEqual(tracks.tracks.map((t) => [t.slug, t.milestones.map((m) => m.folder)]), [['api', ['001-expand', '002-contract']], ['web', ['001-migrate']]])
-  const s = join(brain(), '.local/specs/002-old')
-  put(join(s, 'spec.md'), spec())
-  put(join(s, '001-a/milestone.md'), milestone({ n: '001', repo: 'api' }))
-  put(join(s, '001-a/001-t.md'), ticket({ n: '001' }))
+test('readTracks finds the tracks of a spec folder and their milestones, and no folder of a dot name', () => {
+  const s = twoTracks(brain())
   put(join(s, '.context/note.md'), 'not a track\n')
-  const flat = readTracks(s)
-  assert.equal(flat.layout, 'flat')
-  assert.deepEqual(flat.tracks.map((t) => [t.slug, t.milestones.map((m) => m.folder)]), [['api', ['001-a']]])
+  assert.deepEqual(readTracks(s).tracks.map((t) => [t.slug, t.milestones.map((m) => m.folder)]), [['api', ['001-expand', '002-contract']], ['web', ['001-migrate']]])
 })
 
 test('reads a release branch and the versions after it', () => {
@@ -226,9 +197,9 @@ test('resolves spec ids by SPEC-ID.md', () => {
 test('reads the cap by FORMAT.md Settings', () => {
   const b = brain()
   assert.deepEqual(readCap(b), { cap: 5 })
-  put(join(b, '.local/config.json'), '{ "parallelAgents": 2 }')
+  put(join(b, '.local/config.json'), '{ "layout": 1, "parallelAgents": 2 }')
   assert.deepEqual(readCap(b), { cap: 2 })
-  put(join(b, '.local/config.json'), '{ "parallelAgents": 0 }')
+  put(join(b, '.local/config.json'), '{ "layout": 1, "parallelAgents": 0 }')
   assert.equal(readCap(b).cap, 5)
   put(join(b, '.local/config.json'), '{ nope')
   assert.match(readCap(b).problem, /does not parse/)
@@ -285,12 +256,6 @@ test('reads git through repos/repos.json: branches, cleanliness and squashes on 
   assert.equal(ms(st, 'api', '001').onBase, true)
   assert.equal(ms(st, 'api', '002').branch, true)
   assert.equal(track(st, 'api').repo.clean, false)
-  assert.equal(st.rename, undefined)
-
-  // Branches named before they took the spec number: each but a pr-M branch is renamed.
-  for (const n of ['spec', 'M003', 'port', 'pr-M001']) g('branch', `sdd/004-invoice-export/${n}`)
-  st = specState(s)
-  assert.deepEqual(st.rename, ['M003', 'port', 'spec'].map((n) => ({ root: repo, from: `sdd/004-invoice-export/${n}`, to: `sdd/004/${n}` })))
 })
 
 test('a ticket digest gives its milestone and the Notes and files of the tickets it builds on', () => {
@@ -468,18 +433,6 @@ const builtRepo = (b) => {
   return { repo, g }
 }
 const sl = (p) => p.replace(/\\/g, '/')
-
-test("finds a ticket's spec folder in the flat layout, to digest it and to dispatch its builder", () => {
-  const b = brain()
-  const s = join(b, '.local/specs/004-invoice-export')
-  put(join(s, 'spec.md'), spec())
-  put(join(s, '001-a/milestone.md'), milestone({ n: '001', repo: 'api' }))
-  put(join(s, '001-a/001-t.md'), ticket({ n: '001' }))
-  builtRepo(b)
-  const t = join(s, '001-a/001-t.md')
-  assert.match(ticketDigest(t, { useGit: false }), /^# Around ticket api\/001: T001/)
-  assert.ok(dispatch(t, 'builder').endsWith(`**Spec:** ${sl(join(s, 'spec.md'))}`))
-})
 
 test('fills each agent its Context block, dispatches a builder, and moves on to the next ticket', () => {
   const b = brain()
@@ -700,21 +653,19 @@ test('a build claims the repositories it changes, and another spec waits until t
 const clustersBrain = () => {
   const host = mkdtempSync(join(tmpdir(), 'sdd-clusters-'))
   const b = join(host, '.brain')
-  put(join(b, 'BRAIN.md'), '---\nkind: embedded\n---\n# Brain\n')
+  put(join(b, 'BRAIN.md'), '---\nkind: embedded\nlayout: 1\n---\n# Brain\n')
+  put(join(b, '.local/config.json'), '{ "layout": 1 }\n')
   put(join(b, '.gitignore'), '.local/\n')
   put(join(b, 'notes/shared/n.md'), '# N\n')
   return b
 }
 
-// A brain still in the one-folder layout, which the build that is moving a brain off it keeps running on.
-const oneFolderBrain = () => {
-  const host = mkdtempSync(join(tmpdir(), 'sdd-old-'))
-  const b = join(host, '.brain')
-  put(join(b, 'BRAIN.md'), '---\nkind: embedded\n---\n# Brain\n')
-  put(join(b, '.gitignore'), 'config.json\nrepos/repos.json\nspecs/\nlocks/\nexplore/\nhandoff/\nnotes/drafts/\n')
-  put(join(b, 'notes/authored/n.md'), '# N\n')
-  return b
-}
+test('every brain the tests build holds both layout lines', () => {
+  for (const b of [brain(), clustersBrain()]) {
+    assert.match(readFileSync(join(b, 'BRAIN.md'), 'utf8'), /^---\n(?:.*\n)*?layout: 1\n(?:.*\n)*?---\n/)
+    assert.equal(JSON.parse(readFileSync(join(b, '.local/config.json'), 'utf8')).layout, 1)
+  }
+})
 
 test("state reads a clusters brain's spec, its clones from .local/repos.json", () => {
   const b = clustersBrain()
@@ -735,7 +686,7 @@ test("lock and unlock keep the claims in the clusters brain's .local/locks/", ()
 
 test("the cap comes from the clusters brain's .local/config.json", () => {
   const b = clustersBrain()
-  put(join(b, '.local/config.json'), '{ "parallelAgents": 2 }')
+  put(join(b, '.local/config.json'), '{ "layout": 1, "parallelAgents": 2 }')
   assert.deepEqual(readCap(b), { cap: 2 })
 })
 
@@ -747,24 +698,10 @@ test("squash checks its key against repos/<slug>.md's pattern", () => {
   assert.throws(() => squash(join(s, 'api/001-expand'), { title: 'Adds the v2 export', key: 'BAD' }), /does not fully match/)
 })
 
-test("state, lock, the cap and the key still read a one-folder brain's own paths", () => {
-  const b = oneFolderBrain()
-  const s = twoTracks(b, { old: true, apiM1: { t: { status: 'done' } } })
-  put(join(b, 'repos/repos.json'), JSON.stringify({ api: join(b, 'clones/api') }))
-  put(join(b, 'config.json'), '{ "parallelAgents": 2 }')
-  put(join(b, 'repos/api/REPO.md'), '---\nslug: api\ncommitKeyPattern: "FUNC-\\\\d+"\n---\n')
-  const st = specState(s, { useGit: false })
-  assert.deepEqual([st.unlinked, st.cap, st.tracks.map((t) => t.slug)], [['web'], 2, ['api', 'web']])
-  lock(s)
-  assert.equal(JSON.parse(readFileSync(join(b, 'locks/api.json'), 'utf8')).spec, '004-invoice-export')
-  assert.deepEqual(unlock(s), ['api', 'web'])
-  assert.throws(() => squash(join(s, 'milestones/api/001-expand'), { title: 'Adds the v2 export', key: 'BAD' }), /does not fully match/)
-})
-
 // A brain in a git repository of its own, its team files committed, and the api clone on its milestone's branch.
-const verifiable = ({ old = false } = {}) => {
-  const b = old ? oneFolderBrain() : clustersBrain()
-  const s = twoTracks(b, { old })
+const verifiable = () => {
+  const b = clustersBrain()
+  const s = twoTracks(b)
   const gitIn = (dir, ...a) => {
     const r = spawnSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' })
     assert.equal(r.status, 0, r.stderr)
@@ -775,10 +712,10 @@ const verifiable = ({ old = false } = {}) => {
   writeFileSync(join(repo, 'f'), '1')
   gitIn(repo, 'add', '-A'); gitIn(repo, 'commit', '-qm', 'start')
   gitIn(repo, 'checkout', '-qb', 'sdd/004/M001')
-  put(join(b, old ? 'repos/repos.json' : '.local/repos.json'), JSON.stringify({ api: repo }))
+  put(join(b, '.local/repos.json'), JSON.stringify({ api: repo }))
   gitIn(b, 'init', '-q', '-b', 'main')
   gitIn(b, 'add', '-A'); gitIn(b, 'commit', '-qm', 'brain')
-  return { b, milestone: join(s, old ? 'milestones/api/001-expand/milestone.md' : 'api/001-expand/milestone.md') }
+  return { b, milestone: join(s, 'api/001-expand/milestone.md') }
 }
 
 test('verify reports a changed shared file of a clusters brain', () => {
@@ -794,8 +731,48 @@ test('verify passes when only ignored pipeline files of a clusters brain changed
   assert.deepEqual(verify(milestone).problems, [])
 })
 
-test("verify finds a one-folder brain's repository and its changed shared files", () => {
-  const { b, milestone } = verifiable({ old: true })
-  put(join(b, 'notes/authored/x.md'), '# X\n')
-  assert.match(verify(milestone).problems.join('\n'), /the brain has changes: .*notes\/authored\/x\.md/)
+// The command line: `sdd.mjs` run as a process, which is where a script entry checks the brain's layout lines.
+const sddScript = join(dirname(fileURLToPath(import.meta.url)), 'sdd.mjs')
+const sdd = (...args) => {
+  const r = spawnSync(process.execPath, [sddScript, ...args], { encoding: 'utf8' })
+  return { status: r.status, out: r.stdout, err: r.stderr }
+}
+const noLines = (b) => {
+  put(join(b, 'BRAIN.md'), '---\nkind: embedded\n---\n# Brain\n')
+  rmSync(join(b, '.local/config.json'))
+  return b
+}
+const LAYOUT_LINE = "BRAIN.md: this brain's layout is missing, the plugin's is 1: run /brain migrate\n"
+
+test('sdd stops with the layout line on a brain with no layout lines, whether it is given by id or by folder', () => {
+  const b = noLines(clustersBrain())
+  const s = twoTracks(b)
+  assert.deepEqual([sdd('state', '4', '--brain', b, '--no-git'), sdd('state', s, '--no-git')].map((r) => [r.status, r.out, r.err]), [[1, '', LAYOUT_LINE], [1, '', LAYOUT_LINE]])
+})
+
+test('sdd stops with the layout line on a ticket of a brain with no layout lines', () => {
+  const b = noLines(clustersBrain())
+  const s = twoTracks(b, { apiM1: { t: { status: 'done' } } })
+  const r = sdd('brief', join(s, 'api/001-expand/001-add-v2.md'), '--no-git')
+  assert.deepEqual([r.status, r.out, r.err], [1, '', LAYOUT_LINE])
+})
+
+test('sdd state prints the spec on a brain whose layout lines are current', () => {
+  const b = clustersBrain()
+  const s = twoTracks(b)
+  const r = sdd('state', s, '--no-git')
+  assert.deepEqual([r.status, r.err, JSON.parse(r.out).tracks.map((t) => t.slug)], [0, '', ['api', 'web']])
+})
+
+test('sdd state prints a spec in tracks with no layout, migrate or rename field', () => {
+  const s = twoTracks(clustersBrain())
+  const st = JSON.parse(sdd('state', s, '--no-git').out)
+  assert.deepEqual(['layout', 'migrate', 'rename'].filter((k) => k in st), [])
+})
+
+test('no sdd module imports oldLayoutOf or names a one-folder path', () => {
+  const dir = dirname(sddScript)
+  const files = [sddScript, ...readdirSync(join(dir, 'sdd')).filter((n) => n.endsWith('.mjs')).map((n) => join(dir, 'sdd', n))]
+  const naming = files.filter((f) => /oldLayoutOf|oneFolder|(?<![a-z])one-folder|'milestones'/.test(readFileSync(f, 'utf8')))
+  assert.deepEqual(naming, [])
 })

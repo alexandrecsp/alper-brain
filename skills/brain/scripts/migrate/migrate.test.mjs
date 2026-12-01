@@ -1,4 +1,4 @@
-// Run: node --test skills/brain/scripts/migrate/migrate-layout.test.mjs
+// Run: node --test skills/brain/scripts/migrate/migrate.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -6,9 +6,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { fwd, kindOf } from '../../../../shared/brain-paths.mjs'
+import { fwd, kindOf, layoutProblem } from '../../../../shared/brain-paths.mjs'
 
-const script = join(dirname(fileURLToPath(import.meta.url)), 'migrate-layout.mjs')
+const script = join(dirname(fileURLToPath(import.meta.url)), 'migrate.mjs')
 const put = (path, text) => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, text) }
 const links = { api: 'C:/work/api' }
 const CARD = '---\nslug: api\nremote: local only\n---\n\nThe api repository.\n'
@@ -512,4 +512,134 @@ test("an older kind's leftover snapshot is removed through its clone's worktree 
   put(join(folder, '.brain/links.json'), JSON.stringify({ api: fwd(clone) }))
   assert.equal(migrate(folder).status, 0)
   assert.deepEqual([git(clone, 'worktree', 'list').split('\n').length, existsSync(join(folder, '.brain/snapshots'))], [1, false])
+})
+
+// ---------- the registry: the layout lines, and a brain that is already in the clusters layout ----------
+
+// A brain in the clusters layout as a host holds it, each layout line as given: `shared` is BRAIN.md's `layout` line text
+// (none when absent), `local` is the machine's `.local/config.json` text (none for no file).
+const clustersBrain = ({ shared = '', local = '{ "mode": "keep" }\n' } = {}) => {
+  const folder = mkdtempSync(join(tmpdir(), 'brain-lines-'))
+  git(folder, 'init', '-q')
+  put(join(folder, 'CLAUDE.md'), 'agent\n')
+  const root = join(folder, '.brain')
+  put(join(root, 'BRAIN.md'), `---\nkind: standalone\n${shared}---\n\n# Second brain\n`)
+  put(join(root, '.gitignore'), '.local/\n')
+  put(join(root, 'notes/repos/api/retry.md'), noteOn('[api]', 'retry'))
+  put(join(root, 'repos/api.md'), CARD)
+  put(join(root, 'docs/shared/overview.html'), 'overview\n')
+  put(join(root, '.local/specs/001-x/spec.md'), 'spec\n')
+  if (local !== null) put(join(root, '.local/config.json'), local)
+  commit(folder, 'Creates the host')
+  return { folder, root }
+}
+
+test('a clusters brain with no lines gets both lines', () => {
+  const { folder, root } = clustersBrain()
+  const r = migrate(folder)
+  assert.deepEqual([r.status, layoutProblem(root), kindOf(root)], [0, null, 'standalone'], r.err)
+})
+
+test('a clusters brain with no lines moves no file and changes only the two lines', () => {
+  const { folder, root } = clustersBrain()
+  const before = files(folder)
+  const r = migrate(folder)
+  assert.deepEqual(
+    [r.status, files(folder), git(folder, 'status', '--porcelain'), JSON.parse(readFileSync(join(root, '.local/config.json'), 'utf8'))],
+    [0, before, 'M .brain/BRAIN.md', { mode: 'keep', layout: 1 }],
+    r.err,
+  )
+})
+
+test('a brain with only its local line missing gets only that line', () => {
+  const { folder, root } = clustersBrain({ shared: 'layout: 1\n' })
+  const text = readFileSync(join(root, 'BRAIN.md'), 'utf8')
+  const r = migrate(folder)
+  assert.deepEqual(
+    [r.status, readFileSync(join(root, 'BRAIN.md'), 'utf8'), JSON.parse(readFileSync(join(root, '.local/config.json'), 'utf8'))],
+    [0, text, { mode: 'keep', layout: 1 }],
+    r.err,
+  )
+})
+
+test('--dry-run of a clusters brain with no lines prints each line it would write and changes no file', () => {
+  const { folder, root } = clustersBrain()
+  const before = snapshot(folder)
+  const r = migrate(folder, '--dry-run')
+  assert.deepEqual(
+    [r.status, /^write .*BRAIN\.md: layout: 1$/m.test(r.out), /^write .*\.local\/config\.json: "layout": 1$/m.test(r.out), snapshot(folder)],
+    [0, true, true, before],
+  )
+})
+
+test('--dry-run of a brain with only its local line missing prints only that line', () => {
+  const { folder } = clustersBrain({ shared: 'layout: 1\n' })
+  const r = migrate(folder, '--dry-run')
+  assert.deepEqual([r.status, /BRAIN\.md/.test(r.out), /^write .*\.local\/config\.json: "layout": 1$/m.test(r.out)], [0, false, true])
+})
+
+test('a second run on a clusters brain reports nothing to move and changes no file', () => {
+  const { folder } = clustersBrain()
+  assert.equal(migrate(folder).status, 0)
+  const after = snapshot(folder)
+  const r = migrate(folder)
+  assert.deepEqual([r.status, r.out, snapshot(folder)], [0, 'Nothing to move\n', after])
+})
+
+test('a brain whose layout is newer than the plugin stops with a line and moves no file', () => {
+  const { folder } = clustersBrain({ shared: 'layout: 2\n', local: '{ "layout": 2 }\n' })
+  const before = snapshot(folder)
+  const r = migrate(folder)
+  assert.deepEqual([r.status, r.err, snapshot(folder)], [1, "this brain's layout is 2, newer than the plugin's 1: update the plugin\n", before])
+})
+
+test('a one-folder brain ends in the clusters layout with both lines at 1', () => {
+  const { folder, root } = oneFolderBrain('standalone')
+  const r = migrate(folder)
+  assert.deepEqual([r.status, files(folder), layoutProblem(join(root))], [0, ['CLAUDE.md', ...CLUSTERS].sort(), null], r.err)
+})
+
+for (const kind of ['standalone', 'embedded', 'local', 'legacy', 'sdd']) {
+  test(`a ${kind} brain ends with both layout lines at 1 after one run`, () => {
+    const { folder } = brainOf(kind)
+    const r = migrate(folder)
+    assert.deepEqual([r.status, layoutProblem(join(folder, '.brain'))], [0, null], r.err)
+  })
+}
+
+for (const kind of ['standalone', 'embedded', 'local', 'legacy', 'sdd']) {
+  test(`--dry-run of a ${kind} brain names each step after its move`, () => {
+    const { folder } = brainOf(kind)
+    const r = migrate(folder, '--dry-run')
+    assert.deepEqual(r.out.split('\n').filter((l) => l.startsWith('Step: ')), [
+      'Step: Move into .brain/ (shared)',
+      'Step: Move into the clusters layout (shared and local): follows once the step above has run',
+      'Step: Write the layout lines (shared and local): follows once the step above has run',
+    ])
+  })
+}
+
+test("--dry-run of a one-folder brain prints the clusters move's plan and names the step after it", () => {
+  const { folder } = oneFolderBrain('standalone')
+  const r = migrate(folder, '--dry-run')
+  assert.deepEqual(
+    [/^move .*notes\/authored\/retry\.md -> .*notes\/repos\/api\/retry\.md$/m.test(r.out), r.out.split('\n').filter((l) => l.startsWith('Step: '))],
+    [true, ['Step: Move into the clusters layout (shared and local)', 'Step: Write the layout lines (shared and local): follows once the step above has run']],
+  )
+})
+
+test('the lines step takes a brain from layout 0 to layout 1, by its own numbers and not the plugin constant', async () => {
+  const { STEPS } = await import(pathToFileURL(join(dirname(script), 'steps.mjs')).href)
+  const step = STEPS.find((s) => s.name === 'Write the layout lines')
+  assert.deepEqual([step.from, step.to], [0, 1])
+})
+
+test("the lines step writes the number of its own step, whatever the plugin's layout is", async () => {
+  const { writeLayoutLines } = await import(pathToFileURL(join(dirname(script), 'write-layout-lines.mjs')).href)
+  const { folder, root } = clustersBrain({ shared: 'layout: 1\n', local: '{ "layout": 1 }\n' })
+  writeLayoutLines(folder, { to: 2 })
+  assert.deepEqual(
+    [readFileSync(join(root, 'BRAIN.md'), 'utf8').includes('layout: 2\n'), JSON.parse(readFileSync(join(root, '.local/config.json'), 'utf8')).layout],
+    [true, 2],
+  )
 })

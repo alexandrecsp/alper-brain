@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +17,8 @@ const card = (slug) => `---\nslug: ${slug}\nremote: local only\n---\n\nThe ${slu
 const brain = ({ kind = 'standalone', own = false } = {}) => {
   const host = mkdtempSync(join(tmpdir(), 'brain-schema-'))
   const b = join(host, '.brain')
-  put(join(b, 'BRAIN.md'), kind ? `---\nkind: ${kind}\n---\n\n# Brain\n` : '# Brain\n')
+  put(join(b, 'BRAIN.md'), `---\n${kind ? `kind: ${kind}\n` : ''}layout: 1\n---\n\n# Brain\n`)
+  put(join(b, '.local/config.json'), '{ "layout": 1 }\n')
   for (const s of ['api', 'web']) put(join(b, `repos/${s}.md`), card(s))
   git(host)
   if (own) git(b)
@@ -32,6 +33,14 @@ const schema = (b, ...files) => {
   return { status: r.status, out: r.stdout, err: r.stderr }
 }
 const good = { name: 'api-retry', description: 'Retries reuse the key', type: 'how-to', layer: 'application', repos: '[api]' }
+
+test('the brain the checks read holds both layout lines, with or without a kind line', () => {
+  for (const kind of ['standalone', null]) {
+    const b = brain({ kind })
+    assert.match(readFileSync(join(b, 'BRAIN.md'), 'utf8'), /^---\n(?:.*\n)*?layout: 1\n(?:.*\n)*?---\n/)
+    assert.equal(JSON.parse(readFileSync(join(b, '.local/config.json'), 'utf8')).layout, 1)
+  }
+})
 
 test('passes a well-formed authored note, explored note and contract', () => {
   const b = brain()
@@ -319,4 +328,12 @@ test('prints the old-term warning alone on an authored concept stored as busines
   assert.equal(r.status, 0, r.out)
   assert.match(r.out, /^notes\/repos\/api\/api-invoice\.md: warn: a business concept is a term/m)
   assert.doesNotMatch(r.out, /layer is business, but/)
+})
+
+test('the note checks stop with the layout line on a brain with no layout lines', () => {
+  const b = brain()
+  put(join(b, 'BRAIN.md'), '---\nkind: standalone\n---\n\n# Brain\n')
+  rmSync(join(b, '.local/config.json'))
+  const r = schema(b)
+  assert.deepEqual([r.status, r.out, r.err], [1, '', "BRAIN.md: this brain's layout is missing, the plugin's is 1: run /brain migrate\n"])
 })

@@ -17,13 +17,6 @@ export const repoState = (root, specFolder, base) => {
   if (!root || git(root, ['rev-parse', '--git-dir']) === null) return { root: root ?? null, git: false }
   const prefix = branchPrefix(specFolder)
   const branches = listBranches(root, `${prefix}*`)
-  // Branches still named under the whole folder name, from before they took the spec number. A pr-M branch keeps
-  // its name, since a PR opened from it names it.
-  const old = `sdd/${specFolder}/`
-  const rename = old === prefix ? [] : listBranches(root, `${old}*`)
-    .map((from) => from.slice(old.length))
-    .filter((n) => !n.startsWith('pr-M'))
-    .map((n) => ({ root, from: old + n, to: prefix + n }))
   let baseBranch = base ?? null
   let baseFrom = base ? 'spec' : null
   if (!baseBranch) {
@@ -45,7 +38,6 @@ export const repoState = (root, specFolder, base) => {
     releases,
     specBranch,
     branches,
-    rename,
   }
 }
 

@@ -1,7 +1,7 @@
 ---
 name: brain
 description: Recall from and record to the second brain, the team's notes on every repository. Use before working on a repository's code; when the user asks to set up, link, explore, tour, view, remember, recall, sync or export the brain, what is in flight, or a question that spans several repositories; or when you learn a term, gotcha, decision or contract a repository does not record.
-argument-hint: "[setup | link | explore [<repo>] | tour [<repo>] | status | ask <question> | view | recall | remember <fact> | sync | export] [@<brain>]"
+argument-hint: "[setup | link | explore [<repo>] | tour [<repo>] | status | ask <question> | view | recall | remember <fact> | sync | export | migrate] [@<brain>]"
 metadata:
   type: process
 ---
@@ -23,7 +23,8 @@ The first argument picks the branch:
 | `remember <fact>` | [RECORD.md](references/RECORD.md) |
 | `sync` | [SYNC.md](references/SYNC.md) |
 | `export` | [EXPORT.md](references/EXPORT.md) |
+| `migrate` | [MIGRATE.md](references/MIGRATE.md) |
 
 With no argument: recall before working in a registered repository, follow ASK.md when the user's question spans several repositories, and record by RECORD.md when you have learned something the brain should hold.
 
-Every branch except `setup` and `view` works in the **active brain**, picked by FORMAT.md from the session's working directories, and reads or writes no other brain. Name the active brain in every report whenever more than one is open. When none is open, say so by FORMAT.md and stop. Run every git command in the brain as `git -C <brain>`.
+Every branch except `setup`, `view` and `migrate` works in the **active brain**, picked by FORMAT.md from the session's working directories, and reads or writes no other brain. Name the active brain in every report whenever more than one is open. When none is open, say so by FORMAT.md and stop. Run every git command in the brain as `git -C <brain>`.

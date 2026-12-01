@@ -51,10 +51,11 @@
 // Exits 1 with one line on stderr when it cannot read or write what it was given.
 // The command line only: each command's work sits in a module of sdd/, named for what it reads or writes.
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { layoutProblem, specFolderOf } from '../../../shared/brain-paths.mjs'
 import { appendLine, field, markFinding, setLine, toFix, unanswered } from './sdd/markdown-lines.mjs'
-import { read, resolveSpec } from './sdd/spec-folder.mjs'
+import { brainOf, read, resolveSpec, rootOf } from './sdd/spec-folder.mjs'
 import { specState } from './sdd/spec-state.mjs'
 import { ticketDigest } from './sdd/ticket-digest.mjs'
 import { assembleReview } from './sdd/review.mjs'
@@ -62,6 +63,21 @@ import { squash, verify } from './sdd/close-milestone.mjs'
 import { AGENTS, contextBlock, dispatch, next } from './sdd/agent-context.mjs'
 import { land, merged } from './sdd/land.mjs'
 import { lock, unlock } from './sdd/locks.mjs'
+
+// --- the brain's layout ---------------------------------------------------------------------------------------
+
+// The brain a command works on, where it resolves it: the spec folder or the ticket path it is given sits in it, else its --brain, else
+// the current folder. Null for a command that reads no brain (set, append, mark, review) or when no brain holds BRAIN.md.
+const brainOfCommand = (cmd, pos, opts) => {
+  let root = null
+  if (['state', 'land', 'lock', 'unlock', 'merged'].includes(cmd) && pos[0]) {
+    root = existsSync(join(resolve(pos[0]), 'spec.md')) ? brainOf(resolve(pos[0])) : rootOf(resolve(opts.brain ?? '.'))
+  } else if (['brief', 'verify', 'context', 'dispatch', 'next', 'squash'].includes(cmd) && pos[0]) {
+    const spec = specFolderOf(resolve(pos[0]))
+    root = spec && brainOf(spec)
+  }
+  return root && existsSync(join(root, 'BRAIN.md')) ? root : null
+}
 
 // --- the command line -----------------------------------------------------------------------------------------
 
@@ -77,6 +93,9 @@ const main = (argv) => {
     else if (rest[i].startsWith('--')) opts[rest[i].slice(2)] = rest[++i]
     else pos.push(rest[i])
   }
+  const brainToCheck = brainOfCommand(cmd, pos, opts)
+  const problem = brainToCheck && layoutProblem(brainToCheck)
+  if (problem) throw new Error(problem)
   if (cmd === 'mark' && pos.length >= 3 && pos.length % 2 === 1) {
     const [file, ...pairs] = pos
     let md = read(file)

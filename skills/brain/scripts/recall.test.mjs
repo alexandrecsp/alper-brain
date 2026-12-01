@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +17,8 @@ const card = (slug, summary) => `---\nslug: ${slug}\nremote: local only\n---\n\n
 const noteHome = (repos) => (/^\[[\w-]+\]$/.test(repos) ? `notes/repos/${repos.slice(1, -1)}` : 'notes/shared')
 const brain = () => {
   const b = join(mkdtempSync(join(tmpdir(), 'brain-recall-')), '.brain')
-  put(join(b, 'BRAIN.md'), '---\nkind: standalone\n---\n\n# Brain\n')
+  put(join(b, 'BRAIN.md'), '---\nkind: standalone\nlayout: 1\n---\n\n# Brain\n')
+  put(join(b, '.local/config.json'), '{ "layout": 1 }\n')
   put(join(b, 'repos/api.md'), card('api', 'Charges customers and emits invoice events.'))
   put(join(b, 'repos/web.md'), card('web', 'The customer web app.'))
   put(join(b, '.local/repos.json'), '{}')
@@ -46,6 +47,12 @@ const section = (out, head) => {
   return lines.slice(at + 1, end < 0 ? undefined : end)
 }
 const paths = (lines) => lines.map((l) => l.trim().split(' · ')[0]).filter((p) => p !== 'none' && !p.startsWith('…'))
+
+test('the brain recall reads holds both layout lines', () => {
+  const b = brain()
+  assert.match(readFileSync(join(b, 'BRAIN.md'), 'utf8'), /^---\n(?:.*\n)*?layout: 1\n(?:.*\n)*?---\n/)
+  assert.equal(JSON.parse(readFileSync(join(b, '.local/config.json'), 'utf8')).layout, 1)
+})
 
 test('without --repo, lists every card with its summary, every contract, and every note and draft', () => {
   const r = recall(brain())
@@ -241,4 +248,12 @@ test('--legacy lists an explored note whose Sources names a glossary, a glossary
     'notes/repos/api/api-glossary-map.md · sources name a glossary or an ADR',
     'notes/repos/api/api-glossary.md · sources name a glossary or an ADR',
   ])
+})
+
+test('stops with the layout line on a brain with no layout lines', () => {
+  const b = brain()
+  put(join(b, 'BRAIN.md'), '---\nkind: standalone\n---\n\n# Brain\n')
+  rmSync(join(b, '.local/config.json'))
+  const r = recall(b)
+  assert.deepEqual([r.status, r.out, r.err], [1, '', "BRAIN.md: this brain's layout is missing, the plugin's is 1: run /brain migrate\n"])
 })

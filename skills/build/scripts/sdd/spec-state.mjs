@@ -8,17 +8,14 @@ import { branchPrefix, git, isAncestor, repoState } from './git.mjs'
  * Derives each milestone's state, resume step, readiness and landability, and each track's next milestone, by
  * build's **Tracks** and **Phase** and LAND.md's opening paragraph. Pure: `repo(slug)` gives a track's git state.
  */
-export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) }) => {
+export const derive = ({ tracks, repos, repo = () => ({ git: false }) }) => {
   const order = [...repos, ...tracks.map((t) => t.slug).filter((s) => !repos.includes(s)).sort()]
   const bySlug = new Map(tracks.map((t) => [t.slug, t]))
   const problems = []
 
-  // Ticket lookup: a bare NNN names a ticket of its own track (of the whole spec in the flat layout).
+  // Ticket lookup: a bare NNN names a ticket of its own track.
   const allTickets = tracks.flatMap((t) => t.milestones.flatMap((m) => m.tickets.map((k) => ({ ...k, track: t.slug, milestone: m }))))
-  const findTicket = (fromTrack, id) =>
-    layout === 'flat' && id.track === null
-      ? allTickets.filter((k) => k.n === id.n)
-      : allTickets.filter((k) => k.track === (id.track ?? fromTrack) && k.n === id.n)
+  const findTicket = (fromTrack, id) => allTickets.filter((k) => k.track === (id.track ?? fromTrack) && k.n === id.n)
   const findMilestone = (id) => bySlug.get(id.track)?.milestones.find((m) => m.n === id.n)
   const msId = (track, m) => `${track}/${m.n}`
 
@@ -31,10 +28,7 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
     }
   }
 
-  // Ready: every earlier milestone of its track squashed, and every milestone its Builds after names. A ticket's
-  // Depends on naming another track's ticket predates Builds after: it holds its milestone the same way, and
-  // `migrate` lists the Builds after it stands for, by MIGRATE.md's **Builds after**.
-  const migrate = []
+  // Ready: every earlier milestone of its track squashed, and every milestone its Builds after names.
   for (const t of tracks) {
     t.milestones.forEach((m, i) => {
       m.after = []
@@ -45,22 +39,13 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
         if (!dep) { problems.push(`${msId(t.slug, m)}: Builds after ${id.track}/${id.n} names no milestone`); continue }
         m.after.push({ track: id.track, m: dep })
       }
-      const lifted = new Set()
       for (const k of m.tickets) {
         for (const id of k.dependsOn) {
           if (id.bad) { problems.push(`${msId(t.slug, m)}: ticket ${k.n} has an unreadable Depends on entry "${id.bad}"`); continue }
           const found = findTicket(t.slug, id)
-          if (found.length !== 1) {
-            problems.push(`${t.slug}/${m.n} ticket ${k.n}: Depends on ${id.track ? `${id.track}/` : ''}${id.n} names ${found.length ? 'several tickets' : 'no ticket'}`)
-            continue
-          }
-          const dep = found[0]
-          if (dep.track === t.slug) continue
-          lifted.add(msId(dep.track, dep.milestone))
-          if (!m.after.some((a) => a.m === dep.milestone)) m.after.push({ track: dep.track, m: dep.milestone })
+          if (found.length !== 1) problems.push(`${t.slug}/${m.n} ticket ${k.n}: Depends on ${id.track ? `${id.track}/` : ''}${id.n} names ${found.length ? 'several tickets' : 'no ticket'}`)
         }
       }
-      if (lifted.size && layout === 'tracks') migrate.push({ milestone: msId(t.slug, m), buildsAfter: [...new Set([...m.buildsAfter.filter((id) => !id.bad).map((id) => `${id.track}/${id.n}`), ...[...lifted].sort()])] })
       if (m.state !== 'open') return
       const waits = t.milestones.slice(0, i).filter((e) => e.squash === null).map((e) => msId(t.slug, e))
       for (const a of m.after) if (a.m.squash === null) waits.push(msId(a.track, a.m))
@@ -156,7 +141,6 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
     noneOpen: all.every((m) => m.state !== 'open'),
     allLanded: all.length > 0 && all.every((m) => m.state === 'landed'),
     allTodo: all.flatMap((m) => m.tickets).every((k) => k.status === 'todo'),
-    migrate,
     problems: [...new Set(problems)],
   }
 }
@@ -165,7 +149,7 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
 export const specState = (specDir, { brain: given = brainOf(specDir), useGit = true } = {}) => {
   const brain = rootOf(given)
   const spec = readSpecLines(specDir)
-  const { layout, tracks } = readTracks(specDir)
+  const { tracks } = readTracks(specDir)
   const specFolder = basename(specDir)
   for (const t of tracks) t.specFolder = specFolder
   const clones = readRepos(brain)
@@ -191,19 +175,16 @@ export const specState = (specDir, { brain: given = brainOf(specDir), useGit = t
   })
 
   const { cap, problem } = readCap(brain)
-  const rename = [...repos.values()].flatMap((r) => r.rename ?? []).sort((a, b) => a.from.localeCompare(b.from))
-  const derived = derive({ tracks, layout, repos: spec.repos, repo: (s) => repos.get(s) ?? { git: false } })
+  const derived = derive({ tracks, repos: spec.repos, repo: (s) => repos.get(s) ?? { git: false } })
   return {
     spec: specFolder,
     dir: specDir,
     brain,
     brainHead: useGit ? git(brain, ['rev-parse', 'HEAD']) : null,
-    layout,
     ...spec,
     cap,
     ...(problem ? { capProblem: problem } : {}),
     unlinked: slugs.filter((s) => !clones[s]),
-    ...(rename.length ? { rename } : {}),
     dependencies,
     ...derived,
   }

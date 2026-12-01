@@ -1,7 +1,7 @@
-// The one-folder move of migrate-layout.mjs: takes a brain in today's layout into the clusters layout by the spec's move list.
+// The clusters step of the layout move (steps.mjs): takes a brain in today's layout into the clusters layout by the spec's move list.
 // It moves tracked files with `git mv`, so their history follows them, and ignored files with a plain move; it rewrites each draft's `target`
 // to the new path of its note and removes each leftover snapshot through its clone. It does not commit.
-// Called by migrate-layout.mjs with the host or the `.brain/` itself; it throws an Error whose message says what stopped it.
+// Called with the host or the `.brain/` itself; it throws an Error whose message says what stopped it.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'

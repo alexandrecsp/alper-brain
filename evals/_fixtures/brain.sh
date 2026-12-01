@@ -15,9 +15,10 @@ workspace="$(pwd -W 2>/dev/null || pwd)"
 spec=".brain/.local/specs/001-greeting"
 ms="$spec/demo/001-greeting"
 
-# The brain: the workspace's `.brain/`, in the clusters layout, its `.gitignore` the one line `.local/`.
-mkdir -p .brain/repos .brain/notes/shared
-printf -- '---\nkind: standalone\n---\n\n# Second brain\n\nEval brain.\n\n## Repositories\n\n- demo: prints a greeting\n' > .brain/BRAIN.md
+# The brain: the workspace's `.brain/`, in the clusters layout, holding both layout lines, its `.gitignore` the one line `.local/`.
+mkdir -p .brain/repos .brain/notes/shared .brain/.local
+printf -- '---\nkind: standalone\nlayout: 1\n---\n\n# Second brain\n\nEval brain.\n\n## Repositories\n\n- demo: prints a greeting\n' > .brain/BRAIN.md
+printf '{ "layout": 1 }\n' > .brain/.local/config.json
 printf '.local/\n' > .brain/.gitignore
 printf 'clones/\n' > .gitignore
 : > .brain/notes/shared/.gitkeep

@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { KINDS, pathsOf, kindOf, noteHome, relativeTo } from '../../../shared/brain-paths.mjs'
+import { KINDS, layoutProblem, pathsOf, kindOf, noteHome, relativeTo } from '../../../shared/brain-paths.mjs'
 import { TYPES, LAYERS, STORES_LAYER, cardOf, draftOf, layerOf, loadBrain, noteOf, placeOf } from '../../../shared/brain-notes.mjs'
 
 const ACTIONS = new Set(['record', 'update', 'supersede', 'delete'])
@@ -25,6 +25,11 @@ const [brainArg, ...fileArgs] = process.argv.slice(2)
 if (!brainArg) fail('name the brain folder')
 const brain = resolve(brainArg)
 if (!existsSync(join(brain, 'BRAIN.md'))) fail(`${brain} holds no BRAIN.md`)
+const problem = layoutProblem(brain)
+if (problem) {
+  console.error(problem)
+  process.exit(1)
+}
 
 const { slugs, notes, drafts } = loadBrain(brain)
 const draftsDir = relativeTo(brain, pathsOf(brain).drafts)

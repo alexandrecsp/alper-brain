@@ -1,7 +1,7 @@
 // Reads a spec folder, and writes a file a sandbox may refuse: its brain, its tracks and milestones, its lines, the cap and the brain's repos.json.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import { brainOfSpec, findBrain, fwd, oldLayoutOf, pathsOf } from '../../../../shared/brain-paths.mjs'
+import { brainOfSpec, findBrain, pathsOf } from '../../../../shared/brain-paths.mjs'
 import { atEntries, commitOf, field, heading, ids, isNone, orNull, toFix, unanswered } from './markdown-lines.mjs'
 
 export const DEFAULT_CAP = 5
@@ -13,22 +13,12 @@ const numbered = (n) => /^\d{3}/.test(n)
 
 /** The brain root a folder names: the `.brain/` it holds or is, else the folder itself. */
 export const rootOf = (folder) => resolve(findBrain(folder) ?? folder)
-// The clusters layout is the one sdd.mjs reads. A brain still in the one-folder layout, as the one a build is moving
-// off it, keeps working by its own paths until its move: oneFolder, brainOf, oneFolderPaths and readTracks hold that, and go
-// with it. docs/STRUCTURE.md records this as the one exception to brain-paths.mjs being the one home of the brain's paths.
-export const oneFolder = (brain) => oldLayoutOf(rootOf(brain)) === 'one-folder'
-/** The brain root above a spec folder: three levels up from `.local/specs/<spec>`, two from a one-folder brain's `specs/<spec>`. */
-export const brainOf = (specDir) =>
-  resolve(basename(dirname(dirname(specDir))) === '.local' ? brainOfSpec(specDir) : dirname(dirname(specDir)))
-/** The paths sdd.mjs reads in a one-folder brain, under the keys of pathsOf: brain-paths.mjs holds the clusters paths only. */
-const oneFolderPaths = (root) => {
-  const at = (...parts) => fwd(join(root, ...parts))
-  return { notes: at('notes'), specs: at('specs'), config: at('config.json'), reposJson: at('repos', 'repos.json'), locks: at('locks'), card: (slug) => at('repos', slug, 'REPO.md') }
-}
+/** The brain root above a spec folder: three levels up from `.local/specs/<spec>`. */
+export const brainOf = (specDir) => resolve(brainOfSpec(specDir))
 /** Every path of a brain, by brain-paths.mjs: the folder given is the brain's root or the folder holding it. */
-export const pathsFor = (brain) => (oneFolder(brain) ? oneFolderPaths(rootOf(brain)) : pathsOf(rootOf(brain)))
+export const pathsFor = (brain) => pathsOf(rootOf(brain))
 
-/** The spec folder a spec id names under the brain's `.local/specs/` (a one-folder brain's `specs/`), by SPEC-ID.md. */
+/** The spec folder a spec id names under the brain's `.local/specs/`, by SPEC-ID.md. */
 export const resolveSpec = (arg, brain) => {
   const asPath = resolve(arg)
   if (existsSync(join(asPath, 'spec.md'))) return asPath
@@ -75,25 +65,13 @@ export const readMilestone = (dir, track) => {
   }
 }
 
-/**
- * Every milestone of a spec folder, in tracks: [{ slug, milestones }], with the layout it was read in. The folders
- * straight in the spec folder are its milestones when they start with three digits (flat), else its tracks; a
- * one-folder brain's spec holds them under `milestones/`.
- */
-export const readTracks = (specDir) => {
-  const root = existsSync(join(specDir, 'milestones')) ? join(specDir, 'milestones') : specDir
-  const flat = dirs(root).filter(numbered)
-  if (flat.length) {
-    const ms = flat.map((n) => readMilestone(join(root, n), null))
-    const slugs = [...new Set(ms.map((m) => m.track ?? '?'))]
-    return { layout: 'flat', tracks: slugs.map((slug) => ({ slug, milestones: ms.filter((m) => (m.track ?? '?') === slug) })) }
-  }
-  const tracks = dirs(root).filter((n) => !numbered(n)).map((slug) => ({
+/** Every milestone of a spec folder, in tracks: [{ slug, milestones }]. The folders straight in the spec folder are its tracks. */
+export const readTracks = (specDir) => ({
+  tracks: dirs(specDir).filter((n) => !numbered(n)).map((slug) => ({
     slug,
-    milestones: dirs(join(root, slug)).filter(numbered).map((n) => readMilestone(join(root, slug, n), slug)),
-  }))
-  return { layout: 'tracks', tracks }
-}
+    milestones: dirs(join(specDir, slug)).filter(numbered).map((n) => readMilestone(join(specDir, slug, n), slug)),
+  })),
+})
 
 export const readSpecLines = (specDir) => {
   const md = read(join(specDir, 'spec.md'))

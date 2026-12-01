@@ -32,7 +32,7 @@ export const ticketDigest = (ticketPath, { useGit = true } = {}) => {
   const specDir = specFolderOf(msDir)
   if (!specDir || !existsSync(join(specDir, 'spec.md'))) throw new Error(`No spec.md above ${ticketPath}`)
   const brain = brainOf(specDir)
-  const { layout, tracks } = readTracks(specDir)
+  const { tracks } = readTracks(specDir)
   const clones = readRepos(brain)
   const all = tracks.flatMap((t) => t.milestones.flatMap((m) => m.tickets.map((k) => ({ ...k, track: t.slug, milestone: m }))))
   const self = all.find((k) => resolve(k.milestone.dir, k.file) === path)
@@ -45,7 +45,7 @@ export const ticketDigest = (ticketPath, { useGit = true } = {}) => {
   for (const k of m.tickets) if (k.n < self.n) add(all.find((a) => a.milestone === m && a.n === k.n))
   for (const id of self.dependsOn) {
     if (id.bad) continue
-    add(all.find((a) => (layout === 'flat' && id.track === null ? true : a.track === (id.track ?? self.track)) && a.n === id.n))
+    add(all.find((a) => a.track === (id.track ?? self.track) && a.n === id.n))
   }
 
   const out = [

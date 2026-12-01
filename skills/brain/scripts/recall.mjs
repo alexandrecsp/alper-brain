@@ -14,6 +14,7 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { layoutProblem } from '../../../shared/brain-paths.mjs'
 import { TYPES, LAYERS, STORES_LAYER, cardOf, layerOf, loadBrain, parse } from '../../../shared/brain-notes.mjs'
 import { RecallError, checkOptions, rank } from '../../../shared/note-ranking.mjs'
 
@@ -51,10 +52,15 @@ function main(argv) {
   }
   if (!brain) fail('name the brain folder')
   if (!existsSync(join(brain, 'BRAIN.md'))) fail(`${brain} holds no BRAIN.md`)
+  const problem = layoutProblem(brain)
+  if (problem) {
+    console.error(problem)
+    process.exit(1)
+  }
   try {
     checkOptions(opts)
 
-    // ---- Legacy: the notes to migrate by MIGRATE.md's **Note types**
+    // ---- Legacy: the notes to migrate by ABSORB.md's **Note types**
 
     if (opts.legacy) {
       const found = loadBrain(brain).notes.flatMap((n) => {

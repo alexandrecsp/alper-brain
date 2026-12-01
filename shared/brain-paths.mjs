@@ -1,9 +1,8 @@
 // The one home of the brain's paths, so a layout change is one edit: pathsOf gives every path of a brain by its root.
-// The brain root is the folder holding BRAIN.md: `<repo or host>/.brain/`. An old layout is found by oldLayoutOf only, to be offered
-// MIGRATE.md's layout move; only the layout move's scripts, build's sdd/spec-folder.mjs (STRUCTURE.md names its exception) and the
-// note history's service read an old layout's paths.
+// The brain root is the folder holding BRAIN.md: `<repo or host>/.brain/`. It knows the current layout only: an old layout is
+// known by the brain skill's migrate module alone, and by the note history's service, which reads old paths in past commits.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 
 export const fwd = (p) => p.split('\\').join('/')
@@ -62,15 +61,61 @@ export function findBrain(folder) {
   return null
 }
 
+// The layout this plugin reads. A brain records it twice: `layout: <n>` in BRAIN.md's frontmatter, which git carries to the team,
+// and `"layout": <n>` in `.local/config.json`, which only this machine holds.
+export const LAYOUT = 1
+
+// The value of the `key: value` line in a text's frontmatter, a word without spaces; null when the text has no frontmatter or no such line.
+function frontValue(text, key) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  if (lines[0]?.trim() !== '---') return null
+  const end = lines.findIndex((l, i) => i > 0 && l.trim() === '---')
+  const line = lines.slice(1, end < 0 ? 0 : end).map((l) => new RegExp(`^${key}:\\s*(\\S+)\\s*$`).exec(l)).find(Boolean)
+  return line ? line[1] : null
+}
+
+// The layout number a line holds, a whole number; null for any other value or no line.
+const layoutNumber = (value) => (Number.isInteger(value) && value >= 0 ? value : null)
+
+// The shared line: the `layout` line of BRAIN.md's frontmatter.
+function sharedLayout(root) {
+  if (!existsSync(join(root, 'BRAIN.md'))) return null
+  const value = frontValue(readFileSync(join(root, 'BRAIN.md'), 'utf8'), 'layout')
+  return value !== null && /^\d+$/.test(value) ? layoutNumber(Number(value)) : null
+}
+
+// This machine's line: the `layout` of `.local/config.json`; a missing or unreadable file holds none.
+function localLayout(root) {
+  try {
+    return layoutNumber(JSON.parse(readFileSync(pathsOf(root).config, 'utf8')).layout)
+  } catch {
+    return null
+  }
+}
+
+// Both layout lines of the brain, each a whole number or null when it is missing.
+export const layoutsOf = (root) => ({ shared: sharedLayout(root), local: localLayout(root) })
+
+// Null when both layout lines of the brain equal LAYOUT; else the one line a script prints before it stops, naming the line that is off:
+// a line newer than LAYOUT says to update the plugin (the wording `layoutOf` of the migrate module throws), any other says to migrate.
+export function layoutProblem(root) {
+  const { shared, local } = layoutsOf(root)
+  const lines = [['BRAIN.md', shared], ['.local/config.json', local]]
+  for (const [file, layout] of lines) {
+    if (layout > LAYOUT) return `${file}: this brain's layout is ${layout}, newer than the plugin's ${LAYOUT}: update the plugin`
+  }
+  for (const [file, layout] of lines) {
+    if (layout !== LAYOUT) return `${file}: this brain's layout is ${layout ?? 'missing'}, the plugin's is ${LAYOUT}: run /brain migrate`
+  }
+  return null
+}
+
 export const KINDS = new Set(['standalone', 'embedded', 'local'])
 
 // The brain's kind, from the `kind` line in BRAIN.md's frontmatter. Null when the line is missing or names none.
 export function kindOf(root) {
-  const lines = readFileSync(join(root, 'BRAIN.md'), 'utf8').replace(/\r\n?/g, '\n').split('\n')
-  if (lines[0]?.trim() !== '---') return null
-  const end = lines.findIndex((l, i) => i > 0 && l.trim() === '---')
-  const line = lines.slice(1, end < 0 ? 0 : end).map((l) => /^kind:\s*(\S+)\s*$/.exec(l)).find(Boolean)
-  return line && KINDS.has(line[1]) ? line[1] : null
+  const kind = frontValue(readFileSync(join(root, 'BRAIN.md'), 'utf8'), 'kind')
+  return KINDS.has(kind) ? kind : null
 }
 
 // The brain's name: the last segment of its remote without `.git`, else the name of the folder holding `.brain/`
@@ -93,22 +138,4 @@ export function specFolderOf(path) {
   const parts = fwd(path).split('/')
   const specsIndex = parts.findLastIndex((part, i) => part === 'specs' && i + 1 < parts.length)
   return specsIndex < 0 ? null : parts.slice(0, specsIndex + 2).join('/')
-}
-
-// The old layout a folder holds, if any, as its kind: `embedded` (a `brain/` folder holding BRAIN.md), `local` (a
-// `.brain-local/` folder), or, for a folder holding BRAIN.md at its root, `sdd` (a `.sdd/` folder, the old name of
-// the pipeline's `.brain/`), `legacy` (no `notes/`) or `standalone`. A `.brain/` holding the layout before the clusters, by the host or by
-// the `.brain/` itself, is `one-folder`. Null for a clusters brain or no brain.
-export function oldLayoutOf(folder) {
-  const has = (...parts) => existsSync(join(folder, ...parts))
-  const root = brainRootOf(folder)
-  const inRoot = (...parts) => existsSync(join(root, ...parts))
-  const cards = () => readdirSync(join(root, 'repos'), { withFileTypes: true }).some((e) => e.isDirectory() && inRoot('repos', e.name, 'REPO.md'))
-  if (inRoot('BRAIN.md') && (inRoot('notes', 'authored') || inRoot('notes', 'exploration') || inRoot('specs') || (inRoot('repos') && cards()))) return 'one-folder'
-  if (inRoot('BRAIN.md') || basename(folder) === '.brain') return null
-  if (has('brain', 'BRAIN.md')) return 'embedded'
-  if (has('.brain-local', 'BRAIN.md')) return 'local'
-  if (!has('BRAIN.md')) return null
-  if (has('.sdd')) return 'sdd'
-  return has('notes') ? 'standalone' : 'legacy'
 }

@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { brainOfSpec, findBrain, kindOf, nameOf, noteHome, oldLayoutOf, pathsOf, specFolderOf } from './brain-paths.mjs'
+import * as sharedPaths from './brain-paths.mjs'
+import { LAYOUT, brainOfSpec, findBrain, kindOf, layoutProblem, layoutsOf, nameOf, noteHome, pathsOf, specFolderOf } from './brain-paths.mjs'
 
 const put = (path, text = '') => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, text) }
 const folder = () => mkdtempSync(join(tmpdir(), 'brain-layout-')).split('\\').join('/')
@@ -128,50 +129,8 @@ test('gives the spec folder of a flat-layout ticket path, and of a Windows path'
   )
 })
 
-test('detects each old layout by its kind', () => {
-  const standalone = folder()
-  put(join(standalone, 'BRAIN.md'), '# Brain\n')
-  put(join(standalone, 'notes/authored/api-retry.md'), 'A fact.\n')
-  put(join(standalone, '.brain/drafts/api-retry.md'), 'A draft.\n')
-  const embedded = folder()
-  put(join(embedded, 'brain/BRAIN.md'), '# Brain\n')
-  put(join(embedded, 'brain/notes/authored/api-retry.md'), 'A fact.\n')
-  const local = folder()
-  put(join(local, '.brain-local/BRAIN.md'), '# Brain\n')
-  const legacy = folder()
-  put(join(legacy, 'BRAIN.md'), '# Brain\n')
-  put(join(legacy, 'repos/api/REPO.md'), 'The api repository.\n')
-  const sdd = folder()
-  put(join(sdd, 'BRAIN.md'), '# Brain\n')
-  put(join(sdd, 'notes/authored/api-retry.md'), 'A fact.\n')
-  put(join(sdd, '.sdd/specs/001-x/spec.md'), '# X\n')
-  assert.deepEqual(
-    [standalone, embedded, local, legacy, sdd].map(oldLayoutOf),
-    ['standalone', 'embedded', 'local', 'legacy', 'sdd'],
-  )
-})
-
-test("detects today's one-folder brain, by the host or by its .brain, from each of its markers", () => {
-  const markers = ['notes/authored/api-retry.md', 'notes/exploration/api/x.md', 'repos/api/REPO.md', 'specs/001-x/spec.md']
-  const brains = markers.map((marker) => {
-    const f = folder()
-    put(join(f, '.brain/BRAIN.md'), '---\nkind: standalone\n---\n')
-    put(join(f, '.brain', marker), 'x\n')
-    return f
-  })
-  assert.deepEqual(
-    [...brains.map(oldLayoutOf), ...brains.map((f) => oldLayoutOf(`${f}/.brain`))],
-    Array(8).fill('one-folder'),
-  )
-})
-
-test('detects a clusters brain as none', () => {
-  const f = folder()
-  put(join(f, '.brain/BRAIN.md'), '---\nkind: standalone\n---\n')
-  put(join(f, '.brain/notes/shared/api-retry.md'), 'A fact.\n')
-  put(join(f, '.brain/repos/api.md'), 'The api repository.\n')
-  put(join(f, '.brain/.local/specs/001-x/spec.md'), '# X\n')
-  assert.deepEqual([oldLayoutOf(f), oldLayoutOf(`${f}/.brain`), oldLayoutOf(folder())], [null, null, null])
+test('exports no oldLayoutOf: the shared brain paths know the current layout only', () => {
+  assert.equal('oldLayoutOf' in sharedPaths, false)
 })
 
 test('gives the clusters paths for a root of any name', () => {
@@ -182,4 +141,59 @@ test('gives the clusters paths for a root of any name', () => {
 test('holds no key of the one-folder layout', () => {
   const removed = ['authored', 'explorations', 'exploration', 'repoDir', 'tours', 'refactors', 'repoPages', 'pages']
   assert.deepEqual(removed.filter((key) => key in pathsOf('/work/api/.brain')), [])
+})
+
+// A brain root holding the shared layout line `shared` in BRAIN.md and the local line `local` in .local/config.json; undefined writes none.
+const layoutBrain = ({ shared, local, config = true } = {}) => {
+  const root = `${folder()}/.brain`
+  put(join(root, 'BRAIN.md'), `---\nkind: standalone\n${shared === undefined ? '' : `layout: ${shared}\n`}---\n\n# Brain\n`)
+  if (config) put(join(root, '.local/config.json'), local === undefined ? '{ "parallelAgents": 2 }\n' : `{ "layout": ${local} }\n`)
+  return root
+}
+const behind = (file, n) => `${file}: this brain's layout is ${n}, the plugin's is ${LAYOUT}: run /brain migrate`
+
+test('layoutProblem is null when both lines equal LAYOUT', () => {
+  assert.equal(LAYOUT, 1)
+  assert.equal(layoutProblem(layoutBrain({ shared: LAYOUT, local: LAYOUT })), null)
+})
+
+test('layoutProblem names BRAIN.md when it has no layout line', () => {
+  assert.equal(layoutProblem(layoutBrain({ local: LAYOUT })), behind('BRAIN.md', 'missing'))
+})
+
+test('layoutProblem names BRAIN.md when its layout is older', () => {
+  assert.equal(layoutProblem(layoutBrain({ shared: 0, local: LAYOUT })), behind('BRAIN.md', 0))
+})
+
+test('layoutProblem names the local line when config.json is missing', () => {
+  assert.equal(layoutProblem(layoutBrain({ shared: LAYOUT, config: false })), behind('.local/config.json', 'missing'))
+})
+
+test('layoutProblem names the local line when config.json has no layout', () => {
+  assert.equal(layoutProblem(layoutBrain({ shared: LAYOUT })), behind('.local/config.json', 'missing'))
+})
+
+test('layoutProblem names the local line when its layout is older', () => {
+  assert.equal(layoutProblem(layoutBrain({ shared: LAYOUT, local: 0 })), behind('.local/config.json', 0))
+})
+
+const newer = (file, n) => `${file}: this brain's layout is ${n}, newer than the plugin's ${LAYOUT}: update the plugin`
+
+test('layoutProblem says to update the plugin when the shared line is newer', () => {
+  assert.equal(layoutProblem(layoutBrain({ shared: LAYOUT + 1, local: LAYOUT })), newer('BRAIN.md', LAYOUT + 1))
+})
+
+test('layoutProblem says to update the plugin when the local line is newer', () => {
+  assert.equal(layoutProblem(layoutBrain({ shared: LAYOUT, local: LAYOUT + 1 })), newer('.local/config.json', LAYOUT + 1))
+})
+
+test('layoutsOf gives each line of the brain, null for a line that is missing or no whole number', () => {
+  assert.deepEqual(
+    [
+      layoutsOf(layoutBrain({ shared: 1, local: 0 })),
+      layoutsOf(layoutBrain({})),
+      layoutsOf(layoutBrain({ shared: 'x', config: false })),
+    ],
+    [{ shared: 1, local: 0 }, { shared: null, local: null }, { shared: null, local: null }],
+  )
 })

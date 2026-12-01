@@ -34,11 +34,9 @@ The shape of the second brain: the team's notes on every repository, shared, and
     └── handoff/                          ← what a session leaves for the next one on this machine
 ```
 
-The `.gitignore` is `.brain/.gitignore` in every kind, the one line `.local/`, written by [SETUP.md](SETUP.md) and by the layout move: a file is shared unless it sits in `.local/`. The team shares the rest: the cards, the notes, research and the docs. Only this machine keeps `.local/`: what it learns reaches the team only as notes. A local brain's host also ignores the whole `.brain/`, by **Local brain**.
+The `.gitignore` is `.brain/.gitignore` in every kind, the one line `.local/`, written by [SETUP.md](SETUP.md) and by `/brain migrate`: a file is shared unless it sits in `.local/`. The team shares the rest: the cards, the notes, research and the docs. Only this machine keeps `.local/`: what it learns reaches the team only as notes. A local brain's host also ignores the whole `.brain/`, by **Local brain**.
 
-`BRAIN.md` holds a `kind` frontmatter line, `standalone`, `embedded` or `local`, so no skill works the kind out; `scripts/check-notes.mjs` checks it against the git test of **Embedded brain** and **Local brain**. A `standalone` brain is `<repo>/.brain/`, its agent file at the repository's root. The Obsidian vault opens at `.brain/` itself, since Obsidian skips hidden folders, `.local/` with them.
-
-Older brains had other layouts, which [MIGRATE.md](MIGRATE.md)'s **The layout move** lists.
+`BRAIN.md` holds `kind` and `layout` frontmatter lines. `kind` is `standalone`, `embedded` or `local`, so no skill works the kind out; `scripts/check-notes.mjs` checks it against the git test of **Embedded brain** and **Local brain**. `layout` is the number of the layout the brain's files follow, the plugin's `LAYOUT` in `shared/brain-paths.mjs`, and the team shares it. A `standalone` brain is `<repo>/.brain/`, its agent file at the repository's root. The Obsidian vault opens at `.brain/` itself, since Obsidian skips hidden folders, `.local/` with them.
 
 ## The open session
 
@@ -46,9 +44,9 @@ The user works from the brain: it is one of the session's **working directories*
 
 A machine can hold several brains. Each one is a separate **knowledge base**, with its own notes, remote and `.brain/`: whatever the user keeps apart, such as a company, a client or a field. Brains are **isolated**: a run reads and writes one brain only, and never carries a note, spec or path from one brain into another. A **brain name** is the last segment of the brain's `git remote get-url origin` without `.git`, else the name of the folder holding `.brain/` (a brain's own folder is always named `.brain`, so its name never is), in kebab-case.
 
-When a skill finds an old layout, one of those MIGRATE.md's **The layout move** lists, it offers the move by it and stops until the move has run. It reads and writes nothing of the old layout. the plugin's `shared/brain-paths.mjs` finds the brain and detects each old layout.
+A brain records its layout twice, by **Layout** and **Settings**: in `BRAIN.md`, which the team shares, and in `.local/config.json`, which only this machine holds. A brain with no line has layout `0`. When a script prints a line that starts `<file>: this brain's layout is`, the brain's layout is not the plugin's: show it to the user and stop. The line ends `run /brain migrate` for a brain behind the plugin, which only `/brain migrate` moves, and `update the plugin` for a brain ahead of it.
 
-The **active brain** is an open folder's `.brain/` holding `BRAIN.md`, or an open folder that is that `.brain/`. When several are open, it is the one the user names in this conversation (such as `@side-projects` in a command's arguments), or else the one holding the primary working directory, or embedded in or local to the repository holding it; failing both, ask the user once per conversation. When none is open and no old layout is found, the session has no brain: a skill stops and tells the user to launch Claude in the folder holding the brain or run `/add-dir <folder>`, or to run `/brain setup` when they have no brain yet; only `commit`, `tdd` and `diagnose` run instead, by **With no brain open** in **The working repository**. Before stopping, when the primary working directory sits in a git repository, the skill offers to create a local brain there; given a yes, it runs the `brain` skill's `setup` with the local choice, then goes on in the brain it created.
+The **active brain** is an open folder's `.brain/` holding `BRAIN.md`, or an open folder that is that `.brain/`. When several are open, it is the one the user names in this conversation (such as `@side-projects` in a command's arguments), or else the one holding the primary working directory, or embedded in or local to the repository holding it; failing both, ask the user once per conversation. When none is open, the session has no brain: a skill stops and tells the user to launch Claude in the folder holding the brain or run `/add-dir <folder>`, or to run `/brain setup` when they have no brain yet; only `commit`, `tdd` and `diagnose` run instead, by **With no brain open** in **The working repository**. Before stopping, when the primary working directory sits in a git repository, the skill offers to create a local brain there; given a yes, it runs the `brain` skill's `setup` with the local choice, then goes on in the brain it created.
 
 ## Embedded brain
 
@@ -57,7 +55,7 @@ An **embedded brain** lives in the `.brain/` folder of the one repository it cov
 - **Open with its host.** The user launches Claude in the host, so the brain is open whenever the host is.
 - **One repository.** The brain registers its host and no other repository, so the host is always the working repository: linked by `.local/repos.json` like any repository, and always open. To cover a second repository, move the brain into a repository of its own first, by [EXPORT.md](EXPORT.md).
 - **One git.** The brain's commits are the host's, made on whatever branch the host has checked out, so its notes reach the team with the code, through the host's pull requests. Each commit names its paths (`git -C <host> commit -m <message> -- <path>...`), so the host's staged work stays staged, and takes the key [SYNC.md](SYNC.md)'s **Find the keys** settles. [SYNC.md](SYNC.md) neither pulls nor pushes.
-- **The agent file.** A session started in the host loads the host's agent file, so that file points at the brain, by [SETUP.md](SETUP.md)'s step 9, and the brain holds no `CLAUDE.md` of its own.
+- **The agent file.** A session started in the host loads the host's agent file, so that file points at the brain, by [SETUP.md](SETUP.md)'s step 8, and the brain holds no `CLAUDE.md` of its own.
 
 ## Local brain
 
@@ -65,7 +63,7 @@ A **local brain** lives in the `.brain/` folder of the one repository it covers,
 
 - **Open with its host**, and **One repository**, as for an embedded brain.
 - **Its own git, local only.** The brain commits in its own repository and has no remote, so [SYNC.md](SYNC.md) neither pulls nor pushes. To share it, move it into a repository of its own by [EXPORT.md](EXPORT.md)'s **Local brain**.
-- **Its agent file line.** The host's agent file names the brain by [SETUP.md](SETUP.md)'s step 9 as on this machine only, with no **Brain** line. The active-brain rule finds the brain. The brain holds no `CLAUDE.md`.
+- **Its agent file line.** The host's agent file names the brain by [SETUP.md](SETUP.md)'s step 8 as on this machine only, with no **Brain** line. The active-brain rule finds the brain. The brain holds no `CLAUDE.md`.
 - **Lost with its folder.** No remote holds a copy, and `git clean -x` in the host deletes ignored folders with the rest.
 
 ## Repositories
@@ -263,7 +261,7 @@ An explored note is **current** while the repository's default branch still poin
 
 ## Settings
 
-`.local/config.json` in the active brain holds this machine's limits on the pipeline, as one JSON object: `{ "parallelAgents": 3 }`. A setting takes its default when it is missing, when it holds a value its row does not allow, or when the file is missing or does not parse as a JSON object; say so when the file does not parse. To set one, write the value its row allows into that key, keeping the other keys and creating the file when it is missing. When the file does not parse, show the user and leave it untouched. When the value asked for is not one its row allows, say what the row allows and write nothing.
+`.local/config.json` in the active brain holds this machine's limits on the pipeline, as one JSON object: `{ "parallelAgents": 3 }`. It also holds a `"layout"` field, the layout number of this machine's `.local/`, which `/brain setup` and `/brain migrate` write and no setting row lists. A setting takes its default when it is missing, when it holds a value its row does not allow, or when the file is missing or does not parse as a JSON object; say so when the file does not parse. To set one, write the value its row allows into that key, keeping the other keys and creating the file when it is missing. When the file does not parse, show the user and leave it untouched. When the value asked for is not one its row allows, say what the row allows and write nothing.
 
 | Setting | Default | Holds |
 |---|---|---|
@@ -273,11 +271,9 @@ An explored note is **current** while the repository's default branch still poin
 
 Specs live in `.local/specs/`, each in a folder `NNN-<slug>/`: `NNN` one past the highest folder number already there (starting at `001`), in one sequence across every repository, and `<slug>` the spec's title in kebab-case. [SPEC-ID.md](../../write-spec/references/SPEC-ID.md) resolves the short forms users type. A spec can change several repositories.
 
-A spec's milestones sit in one **track** per repository it changes: the folder `<slug>/` straight in the spec folder, whose name is the repository every milestone in it builds in. A track numbers its milestones `001` upwards, and its tickets `001` upwards across those milestones, and builds and lands them in number order. A number names a milestone or ticket inside its own track; from anywhere else, write `<slug>/NNN`. Tracks wait on each other only at milestones: a ticket's **Depends on** of `003, 004` names tickets of its own track, and a milestone's **Builds after** of `web-app/002` names `web-app`'s milestone `002`. A spec ticketed before **Builds after** may hold `<slug>/NNN` in a ticket's **Depends on**; `build` moves it onto the milestone, by [MIGRATE.md](MIGRATE.md)'s **Builds after**.
+A spec's milestones sit in one **track** per repository it changes: the folder `<slug>/` straight in the spec folder, whose name is the repository every milestone in it builds in. A track numbers its milestones `001` upwards, and its tickets `001` upwards across those milestones, and builds and lands them in number order. A number names a milestone or ticket inside its own track; from anywhere else, write `<slug>/NNN`. Tracks wait on each other only at milestones: a ticket's **Depends on** of `003, 004` names tickets of its own track, and a milestone's **Builds after** of `web-app/002` names `web-app`'s milestone `002`.
 
-In a spec folder, a folder whose name starts with three digits is a milestone of the flat layout, and every other folder is a track. A spec is **ticketed** when its folder holds a track or a milestone folder.
-
-A spec ticketed before tracks has the **flat layout**: its milestones sit straight in the spec folder, numbered across the spec, and each one's track is the slug on its `**Repo:**` line. In it a milestone's number, and the number of its `sdd/<spec-number>/M<NNN>` branch, run across the whole spec. Skills read both layouts; `build` alone moves a flat spec into tracks, by [MIGRATE.md](MIGRATE.md)'s **Tracks**, before it builds.
+In a spec folder, every folder is a track. A spec is **ticketed** when its folder holds a track.
 
 | Line | In | Holds |
 |---|---|---|
@@ -288,8 +284,8 @@ A spec ticketed before tracks has the **flat layout**: its milestones sit straig
 | **Landed** | `spec.md` | one `<slug>@<SHA>` entry per repository, written once every milestone has landed |
 | **Merged** | `spec.md` | one `<slug>@<SHA>` entry per repository whose remote holds the spec's work: the commit on `origin/<base>` that holds the repository's last landing, written by `open-pr --merged`. Absent until the first merge |
 | **Abandoned** | `spec.md` | the user's reason the spec will never be built, under its **Key** line, by [IN-FLIGHT.md](../../write-spec/references/IN-FLIGHT.md); absent otherwise |
-| **Builds after** | `milestone.md` | the milestones of other tracks it starts building after they squash, and reaches its base after, as `<slug>/NNN` ids, or `None`. Absent in the flat layout |
-| **Lands after** | `milestone.md` | the milestones of other tracks it reaches its base after while building beside them, as `<slug>/NNN` ids, or `None`; only a contract change's order writes them. Absent in the flat layout |
+| **Builds after** | `milestone.md` | the milestones of other tracks it starts building after they squash, and reaches its base after, as `<slug>/NNN` ids, or `None` |
+| **Lands after** | `milestone.md` | the milestones of other tracks it reaches its base after while building beside them, as `<slug>/NNN` ids, or `None`; only a contract change's order writes them |
 | **Landed** | `milestone.md` | the SHA its squash became on its repository's base once it landed, or `none` |
 
 A spec is **landed** when its `spec.md` has a **Landed** line, and **in flight** while it has neither a **Landed** nor an **Abandoned** line. A landed spec is **merged** once its **Merged** line names every repository of its **Landed** line whose card has a remote; a repository whose card says `local only` needs no entry. Each repository holds the spec's branches under its number, the three digits its folder name starts with: `sdd/<spec-number>/spec`, and `sdd/<spec-number>/M<NNN>` for each milestone of its track.

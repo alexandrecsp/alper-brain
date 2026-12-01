@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { RecallError, rank } from '../../../../shared/note-ranking.mjs'
 import { specFolderOf } from '../../../../shared/brain-paths.mjs'
 import { isNone, setLine } from './markdown-lines.mjs'
-import { oneFolder, pathsFor, read, readMilestone, readRepos, readSpecLines, slash, tryWrite } from './spec-folder.mjs'
+import { pathsFor, read, readMilestone, readRepos, readSpecLines, slash, tryWrite } from './spec-folder.mjs'
 import { locate, verify } from './close-milestone.mjs'
 
 /** This plugin's root: this file sits in skills/build/scripts/sdd/. */
@@ -13,7 +13,7 @@ const PLUGIN = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'
 
 export const AGENTS = ['builder', 'fixer', 'arbiter', 'standards-reviewer', 'spec-reviewer']
 
-/** The brain's shared and draft `contract` notes (a one-folder brain's, all its notes) whose `repos` line names the slug: [{ path, repos }]. */
+/** The brain's shared and draft `contract` notes whose `repos` line names the slug: [{ path, repos }]. */
 const contractNotes = (brain, slug) => {
   const out = []
   const walk = (dir) => {
@@ -28,7 +28,7 @@ const contractNotes = (brain, slug) => {
     }
   }
   const at = pathsFor(brain)
-  for (const dir of oneFolder(brain) ? [at.notes] : [at.sharedNotes, at.drafts]) walk(dir)
+  for (const dir of [at.sharedNotes, at.drafts]) walk(dir)
   return out.sort((a, b) => a.path.localeCompare(b.path))
 }
 
