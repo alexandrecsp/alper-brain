@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: env-sandbox-writes
+description: Checks the environment, not a skill. The run's sandboxed Bash writes files, folders and git in its workspace, so a build case can commit. Under WSL2 it has failed with Read-only file system; its output shows which writes fail and the mounts behind them.
+tags: [env]
+runs: 1
+expected_outcome: Every probe prints OK, so sandboxed Bash can write files, folders and git in the run's workspace.
+context:
+  scaffold_script: fixture.sh
+execution:
+  max_turns: 6
+  timeout_seconds: 300
+  allowed_tools: [Bash]
