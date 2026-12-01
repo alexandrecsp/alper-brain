@@ -13,11 +13,11 @@ The claims below were read from the tree at `30dd3f5`: file sizes, `skills/build
 | 1 | Move build's event loop into `sdd step` | open | |
 | 2 | Split the UI from the pipeline and the brain | open | |
 | 3 | Flatten the brain page's server | open | |
-| 4 | Move every migration into `/brain migrate` | designed and decided 2026-12-01 in [BRAIN-MIGRATE.md](BRAIN-MIGRATE.md); a layout-move bug fixed; next, build its step 1 | `001194e`, `6d55ab7` |
+| 4 | Move every migration into `/brain migrate` | built and landed 2026-12-01 as spec 007; the build evals after it are the user's run | `001194e`, `6d55ab7`, `c594a25` |
 | 5 | Cut agent-facing prose by what agents read | open | |
 | A | Remove the read-only Bash fallbacks, after the eval environment can write | eval writes fixed; baseline 1.00 on every build case, 2026-12-01; next, remove the fallbacks (with item 1) | `93170d8`, `7444940` |
 | G | Add evals for the `brain` skill | open | |
-| F | Find the script test that fails now and then in `check.mjs` | waiting on the next failure, which now names its test | |
+| F | Find the script test that fails now and then in `check.mjs` | waiting on the next failure; the brain's draft `alper-brain-git-clone-test-flake` already names server tests that fail under load on Windows | |
 
 ## 1. Move build's event loop into `sdd step`
 
