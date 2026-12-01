@@ -54,7 +54,7 @@ const measure = (run) => {
   r.planRows = files.map((f) => (f.split(/\|---\|---\|---\|---\|\r?\n/)[1] ?? '').split('\n').filter((l) => /^\|.*[A-Za-z]/.test(l)).length)
   r.squashed = /\*\*Squash:\*\* `?[0-9a-f]{7,40}/.test(read(join(dir, run, ms, 'milestone.md')))
   const repo = join(dir, run, 'ws/clones/demo')
-  const branch = 'sdd/001-greeting/spec'
+  const branch = 'sdd/001/spec'
   const tree = mkdtempSync(join(tmpdir(), 'bm-'))
   if (sh(`git -C "${repo}" archive ${r.squashed ? branch : 'HEAD'} | tar -x -C "${tree}"`).status === 0) {
     const suite = sh('sh test.sh 2>&1', tree)

@@ -4,6 +4,10 @@ Each release lists what changed for a user of the plugin. **Migrates by itself**
 
 ## 2.3.1
 
+### Changed
+
+- **Branches carry the spec's number only.** A spec's branches are now `sdd/<NNN>/spec`, `sdd/<NNN>/M<NNN>` and `sdd/<NNN>/port`, such as `sdd/003/spec` for the spec `003-invoice-export`, so long spec names no longer make long branch names. **Migrates by itself:** the next `/build` on a spec renames its branches. A `pr-M` branch keeps its old name, since its PR names it, and `/open-pr` still finds it.
+
 ### Fixed
 
 - **`/brain explore` retires duplicate entity notes even when the notes are current.** With no argument, explore now also picks a repository whose explored concept a term covers, so a brain whose notes already match the code still gets its duplicates retired. Before, it reported nothing to do and left them.

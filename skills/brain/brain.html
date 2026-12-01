@@ -2695,12 +2695,12 @@ const Clones = (function () {
   const fire = () => window.dispatchEvent(new Event('clones-change'));
   const viewOf = (r) => { const k = keyOf(r); if (!views.has(k)) views.set(k, { state: 'loading' }); return views.get(k); };
 
-  // A spec's branches are sdd/<spec>/spec and sdd/<spec>/M<NNN> (build's Branches). Simple shows them, the base and
-  // every other branch that moved since the spec forked from the base (running: work alive beside the spec), from the
-  // fork on. Explore shows every branch that moved in the last w.days days, and their commits in that window. A commit
-  // is the spec's when a spec branch reaches it and the base does not.
+  // A spec's branches are sdd/<spec-number>/spec and sdd/<spec-number>/M<NNN> (build's Branches). Simple shows them,
+  // the base and every other branch that moved since the spec forked from the base (running: work alive beside the
+  // spec), from the fork on. Explore shows every branch that moved in the last w.days days, and their commits in that
+  // window. A commit is the spec's when a spec branch reaches it and the base does not.
   async function build(repo, refs, w) {
-    const prefix = `sdd/${w.spec}/`, all = [];
+    const prefix = `sdd/${(/^\d+/.exec(w.spec) || [w.spec])[0]}/`, all = [];
     for (const b of refs.branches.slice(0, 400)) { const c = await repo.commit(b.sha); all.push({ ...b, time: c ? c.time : 0, subject: c ? c.subject : '', author: c ? c.author : '' }); }
     const local = new Map(all.filter((b) => !b.remote).map((b) => [b.name, b]));
     const shortOf = (b) => (b.remote ? b.name.replace(/^[^/]+\//, '') : b.name);

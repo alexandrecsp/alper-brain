@@ -123,7 +123,7 @@ const clone = () => {
   }
   git('init', '-q', '-b', 'main')
   for (const title of ['one', 'two']) { writeFileSync(join(root, `${title}.txt`), title); git('add', '-A'); git('commit', '-q', '-m', title) }
-  git('branch', 'sdd/001-x/spec')
+  git('branch', 'sdd/001/spec')
   return { root, git }
 }
 const repoEntry = { slug: 'api', path: '/work/api' }

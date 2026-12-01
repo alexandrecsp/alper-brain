@@ -306,17 +306,30 @@ const git = (root, args) => {
   return r.status === 0 ? r.stdout.trim() : null
 }
 
+/** A spec's branch prefix, by build's **Branches**: `sdd/<spec-number>/`, the number its folder name starts with. */
+export const branchPrefix = (specFolder) => `sdd/${/^\d+/.exec(specFolder)?.[0] ?? specFolder}/`
+
+const listBranches = (root, glob) =>
+  (git(root, ['branch', '--list', '--format=%(refname:short)', glob]) ?? '').split('\n').filter(Boolean)
+
 const repoState = (root, specFolder, base) => {
   if (!root || git(root, ['rev-parse', '--git-dir']) === null) return { root: root ?? null, git: false }
-  const branches = (git(root, ['branch', '--list', '--format=%(refname:short)', `sdd/${specFolder}/*`]) ?? '')
-    .split('\n').filter(Boolean)
+  const prefix = branchPrefix(specFolder)
+  const branches = listBranches(root, `${prefix}*`)
+  // Branches still named under the whole folder name, from before they took the spec number. A pr-M branch keeps
+  // its name, since a PR opened from it names it.
+  const old = `sdd/${specFolder}/`
+  const rename = old === prefix ? [] : listBranches(root, `${old}*`)
+    .map((from) => from.slice(old.length))
+    .filter((n) => !n.startsWith('pr-M'))
+    .map((n) => ({ root, from: old + n, to: prefix + n }))
   let baseBranch = base ?? null
   let baseFrom = base ? 'spec' : null
   if (!baseBranch) {
     const d = git(root, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
     if (d) { baseBranch = d.replace(/^origin\//, ''); baseFrom = 'remote' }
   }
-  const specBranch = branches.includes(`sdd/${specFolder}/spec`)
+  const specBranch = branches.includes(`${prefix}spec`)
   const releases = base || specBranch ? [] : releasesToOffer(
     (git(root, ['for-each-ref', '--format=%(refname)', 'refs/heads/rlse/', 'refs/remotes/origin/rlse/']) ?? '').split('\n').filter(Boolean),
     baseBranch,
@@ -331,6 +344,7 @@ const repoState = (root, specFolder, base) => {
     releases,
     specBranch,
     branches,
+    rename,
   }
 }
 
@@ -463,7 +477,7 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
         buildsAfter: m.buildsAfter.filter((id) => !id.bad && id.track).map((id) => `${id.track}/${id.n}`),
         landsAfter: m.landsAfter.filter((id) => !id.bad).map((id) => `${id.track}/${id.n}`),
         branch: has(m),
-        reviewCurrent: m.review?.head && g.git && has(m) ? git(g.root, ['rev-parse', `sdd/${t.specFolder}/${branch(m)}`]) === m.review.head : null,
+        reviewCurrent: m.review?.head && g.git && has(m) ? git(g.root, ['rev-parse', `${branchPrefix(t.specFolder)}${branch(m)}`]) === m.review.head : null,
         unanswered: m.review?.unanswered ?? [],
         toFix: m.review?.toFix ?? [],
         tickets: m.tickets.map((k) => ({ n: k.n, file: k.file, status: k.status, dependsOn: k.dependsOn.filter((d) => !d.bad).map((d) => (d.track ? `${d.track}/${d.n}` : d.n)), commit: k.commit })),
@@ -526,6 +540,7 @@ export const specState = (specDir, { brain: given = brainOf(specDir), useGit = t
   })
 
   const { cap, problem } = readCap(brain)
+  const rename = [...repos.values()].flatMap((r) => r.rename ?? []).sort((a, b) => a.from.localeCompare(b.from))
   const derived = derive({ tracks, layout, repos: spec.repos, repo: (s) => repos.get(s) ?? { git: false } })
   return {
     spec: specFolder,
@@ -537,6 +552,7 @@ export const specState = (specDir, { brain: given = brainOf(specDir), useGit = t
     cap,
     ...(problem ? { capProblem: problem } : {}),
     unlinked: slugs.filter((s) => !clones[s]),
+    ...(rename.length ? { rename } : {}),
     dependencies,
     ...derived,
   }
@@ -750,7 +766,7 @@ const locate = (path) => {
   const root = readRepos(brain)[t.slug]
   if (!root) throw new Error(`${t.slug} is not in ${pathsFor(brain).reposJson}`)
   const specFolder = basename(specDir)
-  return { specDir, specFolder, brain, track: t.slug, m, root, branch: `sdd/${specFolder}/M${m.n}` }
+  return { specDir, specFolder, brain, track: t.slug, m, root, branch: `${branchPrefix(specFolder)}M${m.n}` }
 }
 
 /** The commit key for a repository, by the commit skill's step 1 from spec.md's **Key** line and its card. */
@@ -816,7 +832,7 @@ export const squash = (path, { title, details = [], key: given }) => {
   const subject = key ? `${key}: ${title}` : title
   if (subject.length > 72) throw new Error(`The subject is ${subject.length} characters; the commit skill allows 72: ${subject}`)
   if (run(root, ['status', '--porcelain']) !== '') throw new Error(`${root} has uncommitted changes`)
-  const specBranch = `sdd/${specFolder}/spec`
+  const specBranch = `${branchPrefix(specFolder)}spec`
   run(root, ['checkout', '-q', specBranch])
   let sha
   if (run(root, ['diff', specBranch, branch]) === '') sha = run(root, ['rev-parse', 'HEAD'])
@@ -1049,7 +1065,7 @@ const runSuite = (root, commands) => {
 export const land = (specDir, slug, { fold = false } = {}) => {
   const brain = brainOf(specDir)
   const specFolder = basename(specDir)
-  const specBranch = `sdd/${specFolder}/spec`
+  const specBranch = `${branchPrefix(specFolder)}spec`
   const st = specState(specDir, { brain })
   const t = st.tracks.find((x) => x.slug === slug)
   if (!t) throw new Error(`No track ${slug} in ${specFolder}`)

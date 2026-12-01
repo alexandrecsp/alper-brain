@@ -277,7 +277,7 @@ A spec's milestones sit in one **track** per repository it changes: the folder `
 
 In a spec folder, a folder whose name starts with three digits is a milestone of the flat layout, and every other folder is a track. A spec is **ticketed** when its folder holds a track or a milestone folder.
 
-A spec ticketed before tracks has the **flat layout**: its milestones sit straight in the spec folder, numbered across the spec, and each one's track is the slug on its `**Repo:**` line. In it a milestone's number, and the number of its `sdd/<spec-folder>/M<NNN>` branch, run across the whole spec. Skills read both layouts; `build` alone moves a flat spec into tracks, by [MIGRATE.md](MIGRATE.md)'s **Tracks**, before it builds.
+A spec ticketed before tracks has the **flat layout**: its milestones sit straight in the spec folder, numbered across the spec, and each one's track is the slug on its `**Repo:**` line. In it a milestone's number, and the number of its `sdd/<spec-number>/M<NNN>` branch, run across the whole spec. Skills read both layouts; `build` alone moves a flat spec into tracks, by [MIGRATE.md](MIGRATE.md)'s **Tracks**, before it builds.
 
 | Line | In | Holds |
 |---|---|---|
@@ -292,4 +292,4 @@ A spec ticketed before tracks has the **flat layout**: its milestones sit straig
 | **Lands after** | `milestone.md` | the milestones of other tracks it reaches its base after while building beside them, as `<slug>/NNN` ids, or `None`; only a contract change's order writes them. Absent in the flat layout |
 | **Landed** | `milestone.md` | the SHA its squash became on its repository's base once it landed, or `none` |
 
-A spec is **landed** when its `spec.md` has a **Landed** line, and **in flight** while it has neither a **Landed** nor an **Abandoned** line. A landed spec is **merged** once its **Merged** line names every repository of its **Landed** line whose card has a remote; a repository whose card says `local only` needs no entry. Each repository holds the spec's branches under the spec folder's name: `sdd/<spec-folder>/spec`, and `sdd/<spec-folder>/M<NNN>` for each milestone of its track.
+A spec is **landed** when its `spec.md` has a **Landed** line, and **in flight** while it has neither a **Landed** nor an **Abandoned** line. A landed spec is **merged** once its **Merged** line names every repository of its **Landed** line whose card has a remote; a repository whose card says `local only` needs no entry. Each repository holds the spec's branches under its number, the three digits its folder name starts with: `sdd/<spec-number>/spec`, and `sdd/<spec-number>/M<NNN>` for each milestone of its track.

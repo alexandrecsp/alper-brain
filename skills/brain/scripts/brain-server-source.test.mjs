@@ -273,7 +273,7 @@ test('a linked clone opens in server mode with no grant stored', async () => {
   const kv = { get: async (k) => touched.push(k), set: async (k) => touched.push(k) }
   const source = BrainSource.forPage({ protocol: 'http:', kv, token, fetch: (u, o) => fetch(new URL(u, url), o), EventSource })
   const opened = await source.open({ slug: 'app', path: c.root }, entry)
-  assert.deepEqual({ state: opened.state, branch: (await opened.repo.refs()).head.branch, touched }, { state: 'ok', branch: 'sdd/001-x/spec', touched: [] })
+  assert.deepEqual({ state: opened.state, branch: (await opened.repo.refs()).head.branch, touched }, { state: 'ok', branch: 'sdd/001/spec', touched: [] })
 })
 
 test('a worktree clone shows its branches in server mode', async () => {

@@ -40,14 +40,14 @@ git init -q .
 printf 'grep -q hello greeting.txt && echo ok\n' > test.sh
 printf 'placeholder\n' > greeting.txt
 git add -A && git commit -q -m "Starts the demo"
-git checkout -q -b sdd/001-greeting/spec
-git checkout -q -b sdd/001-greeting/M001
+git checkout -q -b sdd/001/spec
+git checkout -q -b sdd/001/M001
 printf 'hello\n' > greeting.txt
 git commit -q -am "Prints hello" -m "- The greeting the spec asks for"
 ticket_sha="$(git rev-parse HEAD)"
 head_sha="$ticket_sha"
-fixed_sha="$(git rev-parse sdd/001-greeting/spec)"
-git checkout -q sdd/001-greeting/M001
+fixed_sha="$(git rev-parse sdd/001/spec)"
+git checkout -q sdd/001/M001
 cd ../..
 
 # This machine's pipeline work, in `.local/`.

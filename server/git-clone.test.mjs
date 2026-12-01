@@ -16,7 +16,7 @@ test('refs returns the head and every local and remote-tracking branch that git 
   const listed = c.git('for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads', 'refs/remotes').split('\n')
   assert.deepEqual(
     { status, head: json.head, branches: json.branches.map((b) => `${b.remote ? 'refs/remotes' : 'refs/heads'}/${b.name} ${b.sha}`).sort() },
-    { status: 200, head: { branch: 'sdd/001-x/spec', sha: c.git('rev-parse', 'HEAD') }, branches: listed.sort() },
+    { status: 200, head: { branch: 'sdd/001/spec', sha: c.git('rev-parse', 'HEAD') }, branches: listed.sort() },
   )
 })
 
@@ -65,7 +65,7 @@ test('sig changes after a new commit on a branch that is not checked out', async
   const before = (await read(server, 'app', 'refs')).json.sig
   c.git('checkout', '-q', 'loose-one')
   c.commit('five')
-  c.git('checkout', '-q', 'sdd/001-x/spec')
+  c.git('checkout', '-q', 'sdd/001/spec')
   assert.notEqual((await read(server, 'app', 'refs')).json.sig, before)
 })
 
@@ -170,7 +170,7 @@ test("walk with since and keep equals GitRead's walk, the kept older commit incl
 
 test('merge-base returns what git merge-base prints', async () => {
   const c = history()
-  const [a, b] = [c.git('rev-parse', 'sdd/001-x/M001'), c.git('rev-parse', 'main')]
+  const [a, b] = [c.git('rev-parse', 'sdd/001/M001'), c.git('rev-parse', 'main')]
   const { status, json } = await read(await linked(c), 'app', `merge-base?a=${a}&b=${b}`)
   assert.deepEqual({ status, json }, { status: 200, json: { sha: c.git('merge-base', a, b) } })
 })
@@ -186,5 +186,5 @@ test('merge-base of two unrelated histories returns null', async () => {
 test("refs of a clone named in a clusters brain's .local/repos.json are the clone's own", async () => {
   const c = history()
   const { status, json } = await read(await brainLinking({ app: c.root }), 'app', 'refs')
-  assert.deepEqual({ status, head: json.head }, { status: 200, head: { branch: 'sdd/001-x/spec', sha: c.git('rev-parse', 'HEAD') } })
+  assert.deepEqual({ status, head: json.head }, { status: 200, head: { branch: 'sdd/001/spec', sha: c.git('rev-parse', 'HEAD') } })
 })
