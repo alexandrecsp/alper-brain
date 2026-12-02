@@ -14,7 +14,7 @@ Find where the codebase's shape causes **friction**, and propose refactors that 
 
 Every candidate preserves behaviour: a refactor changes the shape, never what the code does. The aim is testability and code an agent can navigate.
 
-Scan the **working repository**, by [FORMAT.md](../brain/references/FORMAT.md). When the argument names a module, area or pain point but no repository, find which registered repository holds it, from the explored notes' descriptions and **Sources** and the cards' overviews, before falling back to FORMAT.md's rules. It must be linked in the active brain: when it is registered but not linked, tell the user to run `/brain link`; when it is not registered, `/brain setup`; then stop. Run every git command as `git -C <root>`.
+Scan the **working repository**, by [FORMAT.md](../brain/references/FORMAT.md). When the argument names a module, area or pain point but no repository, find which registered repository holds it, from the explored notes' descriptions and **Sources** and the cards' overviews, before falling back to FORMAT.md's rules. It must be linked in the active brain: when it is registered but not linked, tell the user to run `/brain-link`; when it is not registered, `/brain-setup`; then stop. Run every git command as `git -C <root>`.
 
 ## Process
 
@@ -48,7 +48,7 @@ Scan the **working repository**, by [FORMAT.md](../brain/references/FORMAT.md). 
    - **What**: the behaviour that must stay unchanged, the tests that pin it today and those it lacks, and the scope of the refactor.
    - **How**: the deepened module's interface, where its seam sits, what goes behind it, and how each dependency is tested by its category in DEEPENING.md. When the interface is contested, run `codebase-design`'s DESIGN-IT-TWICE.md.
    - A new module named after a concept missing from `GLOSSARY.md` adds the term as it settles.
-   - When the user rejects the candidate for a reason a future scan would need, offer to record it: an ADR when the repository keeps `docs/adr/`, else a `decision` note in the brain by **Record** in the `brain` skill: "Want me to record this so future scans don't suggest it again?" Skip the offer for passing reasons ("not now").
+   - When the user rejects the candidate for a reason a future scan would need, offer to record it: an ADR when the repository keeps `docs/adr/`, else a `decision` note in the brain by the `brain-remember` skill: "Want me to record this so future scans don't suggest it again?" Skip the offer for passing reasons ("not now").
 
    Done when the user confirms the How summary, or rejects the candidate; a rejection skips step 6.
 

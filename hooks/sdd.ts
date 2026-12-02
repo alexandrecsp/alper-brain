@@ -52,7 +52,7 @@ export const field = (md: string, name: string) => {
 
 /**
  * The repository a brief's Context block names on its `**Works in:** <slug> at <root>`
- * line (skills/brain/BRIEF.md); undefined when the brief has none.
+ * line (skills/brain/references/BRIEF.md); undefined when the brief has none.
  */
 export const repoOf = (brief: string) =>
   /\*\*Works in:\*\*\s*`?([\w.-]+)`?\s+at\s/.exec(brief)?.[1]

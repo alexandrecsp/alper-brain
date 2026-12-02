@@ -4,7 +4,7 @@ Bring work from an older layout into the one [FORMAT.md](FORMAT.md) describes. C
 
 ## A repository's `.sdd/`
 
-Move a repository's old `.sdd/`, from before the brain held the pipeline's work, into the brain's `.brain/`. [SETUP.md](SETUP.md) runs this once it has registered the repository as `<slug>`.
+Move a repository's old `.sdd/`, from before the brain held the pipeline's work, into the brain's `.brain/`. [`brain-setup`](../../brain-setup/SKILL.md) runs this once it has registered the repository as `<slug>`.
 
 1. **List what is there.** Read the repository's `.sdd/`: its `settings.json`, each spec folder under `specs/`, and the files under `research/`, `tours/` and `refactors/`. Show the user the specs, each with its title and whether its `spec.md` has a **Landed** or **Abandoned** line, and ask which to move: all of them by default. Done when the user has picked.
 
@@ -34,7 +34,7 @@ Move one spec from the flat layout into tracks, by FORMAT.md's **Specs**. A mile
 
 When track folders already sit beside flat ones, an earlier run stopped halfway. When the tracks hold more milestone folders than `milestones/` holds flat ones, step 4 had begun, after every track was complete: go to step 4. Otherwise delete the track folders and start again at step 1; step 3 skips a branch an earlier run already renamed.
 
-1. **Map the numbers.** Each milestone's track is its **Repo** line. Number each track's milestones `001` upwards in their old order, and its tickets `001` upwards in their old order across those milestones. Take each track's root from the brain's `.brain/links.json`; ask the user, in one message, to run `/brain link` for any repository missing there and `/add-dir <root>` for any not open, and stop until they are. Done when every milestone and ticket has its old number and its new one, and every track's repository is linked and open.
+1. **Map the numbers.** Each milestone's track is its **Repo** line. Number each track's milestones `001` upwards in their old order, and its tickets `001` upwards in their old order across those milestones. Take each track's root from the brain's `.brain/links.json`; ask the user, in one message, to run `/brain-link` for any repository missing there and `/add-dir <root>` for any not open, and stop until they are. Done when every milestone and ticket has its old number and its new one, and every track's repository is linked and open.
 
 2. **Write the tracks.** For each milestone, create `milestones/<slug>/<new NNN>-<milestone-slug>/` and copy into it:
    - its `milestone.md`, with its title renumbered (`# Milestone <new NNN>: …`) and its **Repo** line removed;
@@ -55,7 +55,7 @@ For each entry, write its `buildsAfter` ids into the milestone's **Builds after*
 
 ## Notes folder
 
-Move a brain in FORMAT.md's legacy layout into `notes/`, by its **Layout**. **Sync** in [SKILL.md](../SKILL.md) runs this after its pull, once the user agrees, since every teammate pulls the move. It is one commit of its own: a run that stopped before the commit picks up by running it again, since a moved file is no longer at its old path.
+Move a brain in FORMAT.md's legacy layout into `notes/`, by its **Layout**. [`brain-sync`](../../brain-sync/SKILL.md) runs this after its pull, once the user agrees, since every teammate pulls the move. It is one commit of its own: a run that stopped before the commit picks up by running it again, since a moved file is no longer at its old path.
 
 1. **Check the names.** Run `node <the brain skill's folder>/scripts/schema.mjs <brain>`. A name taken twice would land two notes on one path: when it reports one, rename one of the two with the user, and its links with it, before going on. Done when the schema reports no name taken twice.
 2. **Move the cards and explored notes.** For each slug, `git -C <brain> mv repos/<slug>/REPO.md notes/repos/<slug>/REPO.md`, and `git -C <brain> mv` each note in `repos/<slug>/explored/`, and each note straight under `repos/<slug>/` whose frontmatter has an `explored` line, to `notes/repos/<slug>/explored/<name>.md`. Create each folder first. Done when `repos/` holds no card and no explored note.
@@ -65,14 +65,14 @@ Move a brain in FORMAT.md's legacy layout into `notes/`, by its **Layout**. **Sy
 
 ## Explored notes
 
-In a legacy brain, move a repository's explored notes from beside its authored ones into `repos/<slug>/explored/`, by FORMAT.md's **Layout**; a brain in `notes/` has none beside them, so this finds nothing there. [EXPLORE.md](EXPLORE.md)'s **Commit** runs this for each repository it explores, inside its own commit; a run that stopped halfway picks up by running it again, since a moved note is no longer outside.
+In a legacy brain, move a repository's explored notes from beside its authored ones into `repos/<slug>/explored/`, by FORMAT.md's **Layout**; a brain in `notes/` has none beside them, so this finds nothing there. `brain-explore`'s **Commit** runs this for each repository it explores, inside its own commit; a run that stopped halfway picks up by running it again, since a moved note is no longer outside.
 
 1. **Find them.** List each note straight under `repos/<slug>/`, other than `REPO.md`, whose frontmatter has an `explored` line. Done when every such note is listed.
 2. **Move them.** Create `repos/<slug>/explored/` when it is missing, then run `git -C <brain> mv repos/<slug>/<name>.md repos/<slug>/explored/<name>.md` for each. Links resolve by name, so no note changes. Done when no note straight under `repos/<slug>/` has an `explored` line.
 
 ## Note types
 
-Bring each note RECALL.md's script lists with `--legacy` to FORMAT.md's types and **Layers**. **Sync** in [SKILL.md](../SKILL.md) runs this before it consolidates, as drafts, so the user confirms the migration with the other drafts. A listed note that already has its draft in `.brain/drafts/` keeps it.
+Bring each note RECALL.md's script lists with `--legacy` to FORMAT.md's types and **Layers**. [`brain-sync`](../../brain-sync/SKILL.md) runs this before it consolidates, as drafts, so the user confirms the migration with the other drafts. A listed note that already has its draft in `.brain/drafts/` keeps it.
 
 1. **Draft each note's change.** Write one draft per listed note, by FORMAT.md's **Drafts**:
    - A `gotcha` becomes a `how-to`: an `update` that changes its `type` and keeps its text.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks that the build pane and the brain page handle every Phase word build's Phase table defines
 // (skills/build/SKILL.md, ## Phase): each one but `none` must be a quoted literal in hooks/sdd.ts's stageOf
-// and a key of skills/brain/brain.html's PHASE_LABEL, so a new phase cannot ship that either one shows as idle.
+// and a key of skills/brain-view/brain.html's PHASE_LABEL, so a new phase cannot ship that either one shows as idle.
 // Run: node scripts/check-phases.mjs   (exits 1 and lists each phase a reader misses)
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -21,12 +21,12 @@ if (!phases.length) {
 }
 
 const stageOf = /export const stageOf[\s\S]*?\n}/.exec(read('hooks/sdd.ts'))?.[0] ?? ''
-const labels = /const PHASE_LABEL = \{([^}]*)\}/.exec(read('skills/brain/brain.html'))?.[1] ?? ''
+const labels = /const PHASE_LABEL = \{([^}]*)\}/.exec(read('skills/brain-view/brain.html'))?.[1] ?? ''
 const keys = new Set([...labels.matchAll(/(\w+):/g)].map((m) => m[1]))
 
 const missing = [
   ...phases.filter((p) => !stageOf.includes(`'${p}'`)).map((p) => `hooks/sdd.ts stageOf has no '${p}'`),
-  ...phases.filter((p) => !keys.has(p)).map((p) => `skills/brain/brain.html PHASE_LABEL has no ${p}`),
+  ...phases.filter((p) => !keys.has(p)).map((p) => `skills/brain-view/brain.html PHASE_LABEL has no ${p}`),
 ]
 if (missing.length) {
   console.log(missing.join('\n'))

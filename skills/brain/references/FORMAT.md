@@ -34,7 +34,7 @@ The shape of the second brain: the team's notes on every repository, shared, and
 
 Everything outside `.brain/` is the team's and is committed. `.brain/` is this machine's and never leaves it: what it learns reaches the team only as notes.
 
-A brain without `notes/` has the **legacy layout**: cards and authored notes in `repos/<slug>/`, explored notes in `repos/<slug>/explored/`, and authored notes spanning several repositories in `shared/`. The brain skill's scripts and page read either layout; **Sync** in [SKILL.md](../SKILL.md) moves a legacy brain into `notes/` by [MIGRATE.md](MIGRATE.md)'s **Notes folder**. Until it has, read each path in this reference in its legacy form.
+A brain without `notes/` has the **legacy layout**: cards and authored notes in `repos/<slug>/`, explored notes in `repos/<slug>/explored/`, and authored notes spanning several repositories in `shared/`. The brain skill's scripts and the brain page read either layout; [`brain-sync`](../../brain-sync/SKILL.md) moves a legacy brain into `notes/` by [MIGRATE.md](MIGRATE.md)'s **Notes folder**. Until it has, read each path in this reference in its legacy form.
 
 ## The open session
 
@@ -42,7 +42,7 @@ The user works from the brain: it is one of the session's **working directories*
 
 A machine can hold several brains. Each one is a separate **knowledge base**, with its own notes, remote and `.brain/`: whatever the user keeps apart, such as a company, a client or a field. Brains are **isolated**: a run reads and writes one brain only, and never carries a note, spec or path from one brain into another. A **brain name** is the last segment of the brain's `git remote get-url origin` without `.git`, else its folder's name, in kebab-case.
 
-The **active brain** is the open folder holding `BRAIN.md`. When several are open, it is the one the user names in this conversation (such as `@side-projects` in a command's arguments), or else the one holding the primary working directory; failing both, ask the user once per conversation. When none is open, the session has no brain: a skill stops and tells the user to launch Claude in the brain's folder or run `/add-dir <brain>`, or to run `/brain setup` when they have no brain yet; only `commit`, `tdd` and `diagnose` run instead, by **With no brain open** in **The working repository**. When the active brain holds a `.sdd/` folder at its root, the old name of `.brain/`, rename it by [MIGRATE.md](MIGRATE.md)'s **The brain's `.sdd/`** before reading or writing anything in `.brain/`.
+The **active brain** is the open folder holding `BRAIN.md`. When several are open, it is the one the user names in this conversation (such as `@side-projects` in a command's arguments), or else the one holding the primary working directory; failing both, ask the user once per conversation. When none is open, the session has no brain: a skill stops and tells the user to launch Claude in the brain's folder or run `/add-dir <brain>`, or to run `/brain-setup` when they have no brain yet; only `commit`, `tdd` and `diagnose` run instead, by **With no brain open** in **The working repository**. When the active brain holds a `.sdd/` folder at its root, the old name of `.brain/`, rename it by [MIGRATE.md](MIGRATE.md)'s **The brain's `.sdd/`** before reading or writing anything in `.brain/`.
 
 ## Repositories
 
@@ -56,7 +56,7 @@ A repository moves through three states, each building on the one before:
 | **linked** | the brain's `.brain/links.json` names this machine's clone of it | reading its code, by that path |
 | **open** | that clone is open in this session | changing its code: building, fixing, committing |
 
-`.brain/links.json` maps each linked slug to the clone's absolute path, with forward slashes: `{ "billing-api": "C:/work/acme/billing-api" }`. A clone matches a card when its `git remote get-url origin` names the same repository as the card's `remote` (ignoring a trailing `.git`, and whether it is written as SSH or HTTPS), or, for a `local only` repository, when its folder's name is the slug. `/brain setup` registers a repository, and `/brain link` links the registered ones.
+`.brain/links.json` maps each linked slug to the clone's absolute path, with forward slashes: `{ "billing-api": "C:/work/acme/billing-api" }`. A clone matches a card when its `git remote get-url origin` names the same repository as the card's `remote` (ignoring a trailing `.git`, and whether it is written as SSH or HTTPS), or, for a `local only` repository, when its folder's name is the slug. `/brain-setup` registers a repository, and `/brain-link` links the registered ones.
 
 Read a linked repository that is not open by its path, even though the user may be asked to allow each read. Before changing one, ask the user to run `/add-dir <path>`, and stop until it is open: running the same command again picks up from there.
 
@@ -80,7 +80,7 @@ Charges customers and emits the invoice events the web app and the ledger consum
 - `remote`: the URL `git remote get-url origin` prints, or `local only`.
 - `commitKeyPattern`: the regex every commit key must fully match, or `null` when this repository's commits carry no key.
 - `unit` and `e2e`: the commands of its two suites, run from its root. The **e2e suite** is the tests that drive a running app: a browser, a device or a deployed service; `none` when the repository has none. The **unit suite** is everything else: the linter, the typechecker, and the unit and integration tests. The **full suite** is both.
-- `explored`: the short SHA the last `/brain explore` read, absent until the first one.
+- `explored`: the short SHA the last `/brain-explore` read, absent until the first one.
 - The body: one paragraph on what the repository does, from its README. Once explored, the overview instead: what the repository does and for whom, then each of its `feature` notes as a `[[link]]`.
 
 ## The working repository
@@ -96,7 +96,7 @@ With a brain open, the session's primary folder is the brain, so the working rep
 3. The repository whose clone holds the files the conversation is working on.
 4. The only repository open in this session besides the brain.
 
-Otherwise ask the user, listing the registered repositories. Its root comes from `.brain/links.json` or the open folder; when it has neither, ask the user to run `/brain link`, or `/add-dir <path>`, and stop. Then:
+Otherwise ask the user, listing the registered repositories. Its root comes from `.brain/links.json` or the open folder; when it has neither, ask the user to run `/brain-link`, or `/add-dir <path>`, and stop. Then:
 
 - Paths a skill gives relative to a repository (`docs/STRUCTURE.md`, `GLOSSARY.md`, `docs/adr/`, `AGENTS.md`, `CLAUDE.md`) are relative to its root. Read and write its files by absolute path.
 - Run every git command as `git -C <root>`, and every suite or script from the root (`cd <root> && <command>`).
@@ -107,8 +107,8 @@ Otherwise ask the user, listing the registered repositories. Its root comes from
 
 One fact per file. Teammates adding notes at the same time never conflict, and the graph shows one node per fact. A note is one of two kinds:
 
-- **Authored**: what a repository cannot tell by looking, such as the reason behind a choice, a trap, or a contract between two repositories. It lives in `notes/authored/`, and its `repos` line names the repositories it bears on. **Record** in [SKILL.md](../SKILL.md) writes it as a draft, and **Consolidate** there commits it once the user confirms it.
-- **Explored**: what the code does, written for an outsider who never opens it. It lives in `notes/repos/<slug>/explored/`, its repository's folder. Only `/brain explore` writes it, by [EXPLORE.md](EXPLORE.md), and its next run rewrites it. Its `explored` line marks it.
+- **Authored**: what a repository cannot tell by looking, such as the reason behind a choice, a trap, or a contract between two repositories. It lives in `notes/authored/`, and its `repos` line names the repositories it bears on. The [`brain-remember`](../../brain-remember/SKILL.md) skill writes it as a draft, and **Consolidate** in [`brain-sync`](../../brain-sync/SKILL.md) commits it once the user confirms it.
+- **Explored**: what the code does, written for an outsider who never opens it. It lives in `notes/repos/<slug>/explored/`, its repository's folder. Only [`/brain-explore`](../../brain-explore/SKILL.md) writes it, and its next run rewrites it. Its `explored` line marks it.
 
 ```markdown
 ---
@@ -161,14 +161,14 @@ The note's type decides, so the brain keeps a past only where the past is knowle
 
 | The note | becomes | by the draft |
 |---|---|---|
-| An explored note | rewritten or deleted by the next `/brain explore` | none |
+| An explored note | rewritten or deleted by the next `/brain-explore` | none |
 | An authored `concept`, `contract` or `how-to` whose subject still exists | its new text, edited in place | `update` |
 | A `decision` reversed or replaced | kept, marked by its `status` and `supersededBy` fields above, with a `Superseded by [[<name>]]` line under its body; the new decision links it, and says why it changed in its **Why:** line | `supersede` |
 | A note whose subject or trap is gone, or that was simply wrong | deleted, the reason in its commit's body | `delete` |
 
 ### Drafts
 
-A **draft** is a note this machine learned that the team has not yet seen: one file in `.brain/drafts/`, named `<name>.md` after the note it proposes. **Record** writes it, and **Consolidate** in [SKILL.md](../SKILL.md) turns it into a commit, discards it or keeps it. It holds the note's full text as it would land, by the format above, with two more frontmatter lines, and a third on a `supersede`:
+A **draft** is a note this machine learned that the team has not yet seen: one file in `.brain/drafts/`, named `<name>.md` after the note it proposes. [`brain-remember`](../../brain-remember/SKILL.md) writes it, and **Consolidate** in [`brain-sync`](../../brain-sync/SKILL.md) turns it into a commit, discards it or keeps it. It holds the note's full text as it would land, by the format above, with two more frontmatter lines, and a third on a `supersede`:
 
 - `target`: the path the note lands at, such as `notes/authored/billing-retry-idempotency.md`.
 - `action`: `record` for a new note, `update` for a new version of the note at `target`, `supersede` for a new decision replacing another, or `delete` for removing the note at `target`, whose body then holds only the reason.
@@ -203,7 +203,7 @@ An explored note is **current** while the repository's default branch still poin
 
 ## Timeline
 
-`timeline.json` at the brain's root holds every committed change to the notes in `notes/`, oldest first, for the brain page's **Activity**. It is committed, so every teammate's page draws the same history. The brain skill's `scripts/timeline.mjs` writes it from the brain's git history alone, so the same history always writes the same file; **Sync** in [SKILL.md](../SKILL.md) runs it.
+`timeline.json` at the brain's root holds every committed change to the notes in `notes/`, oldest first, for the brain page's **Activity**. It is committed, so every teammate's page draws the same history. The brain skill's `scripts/timeline.mjs` writes it from the brain's git history alone, so the same history always writes the same file; [`brain-sync`](../../brain-sync/SKILL.md) runs it.
 
 ```json
 { "version": 1, "commits": [

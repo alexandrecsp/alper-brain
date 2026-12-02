@@ -1,6 +1,14 @@
-# Link
+---
+name: brain-link
+description: Find this machine's clone of each repository the second brain registers, and record where it is. Use when the user asks to link repositories or clones to the brain.
+argument-hint: "[@<brain>]"
+metadata:
+  type: process
+---
 
-The `link` branch of [`brain`](../SKILL.md): find this machine's clone of each repository the active brain registers, and record its path in the brain's `.brain/links.json`, by [FORMAT.md](FORMAT.md). Linking opens nothing: it tells the pipeline where each clone is, so skills can read it and ask for it to be opened when they change it.
+Find this machine's clone of each repository the active brain registers, and record its path in the brain's `.brain/links.json`, by [FORMAT.md](../brain/references/FORMAT.md). Linking opens nothing: it tells the pipeline where each clone is, so skills can read it and ask for it to be opened when they change it.
+
+Work in the active brain, by `brain`'s **Active brain**.
 
 1. **Read the cards.** List every `notes/repos/<slug>/REPO.md` with its `remote`, and the brain's `.brain/links.json`. Drop an entry whose path no longer holds a clone matching its card. Done when every registered repository is marked linked or unlinked.
 

@@ -8,7 +8,7 @@ metadata:
 
 Lay code out as a **hexagon** per module (Ports and Adapters, Cockburn): the domain at the centre, the application around it, infrastructure at the edge. One layout serves every language; only the casing of names changes.
 
-**The repository's own layout comes first.** The session starts in the brain, so name the **working repository** by [FORMAT.md](../brain/references/FORMAT.md)'s working repository rules and read `<root>/docs/STRUCTURE.md` by absolute path: the section of the app you are placing a file in. It is that repository's source of truth and wins over everything below, which fills in only where it is silent. When the repository has none, place the file by the default below and tell the user `/brain setup` records its layout.
+**The repository's own layout comes first.** The session starts in the brain, so name the **working repository** by [FORMAT.md](../brain/references/FORMAT.md)'s working repository rules and read `<root>/docs/STRUCTURE.md` by absolute path: the section of the app you are placing a file in. It is that repository's source of truth and wins over everything below, which fills in only where it is silent. When the repository has none, place the file by the default below and tell the user `/brain-setup` records its layout.
 
 ## Vocabulary
 

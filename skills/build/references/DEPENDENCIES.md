@@ -6,7 +6,7 @@ For each of `state`'s `dependencies`, stop at the first of these that holds:
 
 - `found` is false: report it;
 - `abandoned` is set: report that this spec must be revised to drop it, with `/write-tickets <spec-id> --amend`;
-- an `onBase` entry is `unlinked`: ask the user to run `/brain link`;
+- an `onBase` entry is `unlinked`: ask the user to run `/brain-link`;
 - an `onBase` entry is `not merged`: report that this spec waits for the dependency's PR to merge in that repository, and that `/pr <the dependency> --merged` records the merge;
 - `landed` is missing, or an `onBase` entry is not `true`: report that this spec waits on it.
 

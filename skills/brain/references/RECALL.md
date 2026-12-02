@@ -1,6 +1,6 @@
 # Recall
 
-Read what the active brain knows about the repositories the work touches. The `brain` skill runs this, and so does every skill that reads the [domain docs](../../model-domain/references/DOMAIN-DOCS.md). [FORMAT.md](FORMAT.md) defines the active brain, **registered** and **Layers**. Recall only the repositories registered in the active brain. Run every git command in the brain as `git -C <brain>`.
+Read what the active brain knows about the repositories the work touches. The `brain-recall` skill runs this, and so does every skill that reads the [domain docs](../../model-domain/references/DOMAIN-DOCS.md). [FORMAT.md](FORMAT.md) defines the active brain, **registered** and **Layers**. Recall only the repositories registered in the active brain. Run every git command in the brain as `git -C <brain>`.
 
 As a sub-agent, read only the notes your brief's Context block lists, and skip the steps below: the skill that dispatched you recalled them, and you have no user to offer fixes to, so report a note the code contradicts instead.
 
@@ -19,4 +19,4 @@ Write the **query** as three phrasings, each its own `--query`, in the notes' la
 
 Report the absolute paths of the notes read, marking each draft as unconfirmed, and each changed contract with the other repositories its `repos` names. Those repositories call the interface from outside the one that changes, so changing it is a one-way door unless they change with it.
 
-A note records what was true when it was written; an explored note names that commit in its `explored` line, and the files to check in its **Sources**. Check any file, function or flag a note names before acting on it. When the code contradicts an authored note, draft its fix or deletion by **Record** in [SKILL.md](../SKILL.md); when it contradicts an explored note, suggest `/brain explore <slug>`.
+A note records what was true when it was written; an explored note names that commit in its `explored` line, and the files to check in its **Sources**. Check any file, function or flag a note names before acting on it. When the code contradicts an authored note, draft its fix or deletion by the [`brain-remember`](../../brain-remember/SKILL.md) skill; when it contradicts an explored note, suggest `/brain-explore <slug>`.

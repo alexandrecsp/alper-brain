@@ -33,11 +33,11 @@ The skills then show up as `/alper-brain:<name>`. Below they are written by thei
 
 ## Getting started
 
-1. **Create or clone a brain.** Run `/brain setup` anywhere. It clones your team's brain or creates one, and tells you to launch Claude in it from then on.
-2. **Register each repository.** In the brain, with a repository open (`/add-dir <path>`), run `/brain setup` again. It writes the repository's card (commit key, unit and e2e commands), settles its layout in `docs/STRUCTURE.md`, points its `CLAUDE.md` or `AGENTS.md` at the layout and the glossary, and moves its old `.sdd/` into the brain if it has one.
-3. **Link the rest.** `/brain link` finds this machine's clones of every registered repository.
-4. **Explore them.** `/brain explore` writes what each linked repository does into the brain, so teammates who never clone the code can ask about it. `/brain sync` shares the notes.
-5. **Look around.** `/brain status` reports everything in flight, `/brain view` opens the brain page, and `/brain ask <question>` answers questions that cross repositories.
+1. **Create or clone a brain.** Run `/brain-setup` anywhere. It clones your team's brain or creates one, and tells you to launch Claude in it from then on.
+2. **Register each repository.** In the brain, with a repository open (`/add-dir <path>`), run `/brain-setup` again. It writes the repository's card (commit key, unit and e2e commands), settles its layout in `docs/STRUCTURE.md`, points its `CLAUDE.md` or `AGENTS.md` at the layout and the glossary, and moves its old `.sdd/` into the brain if it has one.
+3. **Link the rest.** `/brain-link` finds this machine's clones of every registered repository.
+4. **Explore them.** `/brain-explore` writes what each linked repository does into the brain, so teammates who never clone the code can ask about it. `/brain-sync` shares the notes.
+5. **Look around.** `/brain-status` reports everything in flight, `/brain-view` opens the brain page, and `/brain-ask <question>` answers questions that cross repositories.
 
 ## The pipeline
 
@@ -136,7 +136,7 @@ A spec that lands on a release branch is on that release only, so at the hand-ov
 
 #### One build per repository
 
-A repository has one working tree, so a `/build` claims each repository it changes in the brain's `.brain/locks/`, and releases the claims when the call ends. A build of another spec that needs a claimed repository stops and asks you whether the first build still runs. `/brain status` shows each claim.
+A repository has one working tree, so a `/build` claims each repository it changes in the brain's `.brain/locks/`, and releases the claims when the call ends. A build of another spec that needs a claimed repository stops and asks you whether the first build still runs. `/brain-status` shows each claim.
 
 #### Changing or stopping a spec
 
@@ -148,7 +148,7 @@ A repository has one working tree, so a `/build` claims each repository it chang
 `build` lands on your local base only. Once `/open-pr <spec-id>` has opened the PRs:
 
 - `/open-pr <spec-id> --comments` gathers the review comments on the open PRs. You mark each one fix, reply or skip. A fixer commits the fixes on the PR's branch, and once you agree, the PR gets the push and one reply.
-- `/open-pr <spec-id> --merged` records that the PRs merged. It brings each local base level with `origin`, and after a squash or rebase merge it drops the local copies of the squashes once you agree. Then it writes the spec's **Merged** line. A spec that depends on this one builds only once its **Merged** line names every repository that has a remote. `/brain status` lists the landed specs still waiting for their merge.
+- `/open-pr <spec-id> --merged` records that the PRs merged. It brings each local base level with `origin`, and after a squash or rebase merge it drops the local copies of the squashes once you agree. Then it writes the spec's **Merged** line. A spec that depends on this one builds only once its **Merged** line names every repository that has a remote. `/brain-status` lists the landed specs still waiting for their merge.
 
 ## The workshop pane
 
@@ -182,23 +182,23 @@ Open it with `/workshop`; it also opens by itself when a sub-agent starts or a m
 
 ## The brain
 
-Everything about the brain runs through `/brain`, and its first argument picks what it does:
+Each action on the brain is its own skill, so `/brain-` lists them all. Only you start `/brain-setup`, `/brain-explore` and `/brain-sync`, since they commit, push, or start many sub-agents. The agent starts the others on its own when the work calls for them, and you can also ask for one in words. Any of them takes `@<brain>` to pick a brain when several are open.
 
 | Command | What it does |
 |---|---|
-| `/brain setup` | Clones or creates a brain, then registers a repository in it: its card, its layout, its agent-file section, and its old `.sdd/` moved over. Run it once per brain on each machine, then once per repository. |
-| `/brain link` | Finds this machine's clone of each registered repository and records where it is. Linking opens nothing. |
-| `/brain explore [<repo>]` | Reads a repository's default branch, one scribe sub-agent per area in parallel, and writes what it does as notes a product owner or a newcomer can read without the code: a `feature` note per capability with its rules, `concept` notes for its flows and data, and an overview in its card. Each note is stamped with the commit it was read at. Without a repository, it explores every linked one whose notes are missing or behind. A rerun reads only the areas that changed. |
-| `/brain status` | Every repository (unlinked, linked or open, dirty, unpushed, and whether its explored notes are behind) and every in-flight spec with its state, risks first: blocked or failed builds, specs waiting on a dependency, and contract changes whose consumers the spec leaves out. It also lists landed specs whose PRs have not merged, and the spec that claims each repository. |
-| `/brain ask <question>` | Answers a question that crosses repositories: recalls the notes, sends one scout per repository in parallel, answers with citations from each, and offers what the notes lacked as new notes. Asking is how an empty brain fills up. |
-| `/brain view` | Opens the brain page: every brain you add, each live on four screens. **Overview** shows what is in flight, a heatmap of every ticket, the specs in dependency waves and what needs you; a spec opens on its own page, its milestones a pipeline with a lane per repository. **Board** is a kanban of specs or milestones, **Notes graph** draws every note and `[[link]]` in a force layout with tunable forces, and **Activity** lists the brain's commits. The document you select, reviews and diagrams included, reads in a panel over the screen. Needs Chrome or Edge. |
-| `/brain recall` | Reads the notes bearing on the current work. Skills do this on their own. |
-| `/brain remember <fact>` | Drafts a note for the next `/brain sync` to propose and commit. |
-| `/brain sync` | Pulls with rebase, consolidates the notes drafted on this machine (you confirm each) and commits them, asking once per repository for a commit key, updates the timeline, then pushes. Nothing is pushed until you run it. |
+| `/brain-setup` | Clones or creates a brain, then registers a repository in it: its card, its layout, its agent-file section, and its old `.sdd/` moved over. Run it once per brain on each machine, then once per repository. |
+| `/brain-link` | Finds this machine's clone of each registered repository and records where it is. Linking opens nothing. |
+| `/brain-explore [<repo>]` | Reads a repository's default branch, one scribe sub-agent per area in parallel, and writes what it does as notes a product owner or a newcomer can read without the code: a `feature` note per capability with its rules, `concept` notes for its flows and data, and an overview in its card. Each note is stamped with the commit it was read at. Without a repository, it explores every linked one whose notes are missing or behind. A rerun reads only the areas that changed. |
+| `/brain-status` | Every repository (unlinked, linked or open, dirty, unpushed, and whether its explored notes are behind) and every in-flight spec with its state, risks first: blocked or failed builds, specs waiting on a dependency, and contract changes whose consumers the spec leaves out. It also lists landed specs whose PRs have not merged, and the spec that claims each repository. |
+| `/brain-ask <question>` | Answers a question that crosses repositories: recalls the notes, sends one scout per repository in parallel, answers with citations from each, and offers what the notes lacked as new notes. Asking is how an empty brain fills up. |
+| `/brain-view` | Opens the brain page: every brain you add, each live on four screens. **Overview** shows what is in flight, a heatmap of every ticket, the specs in dependency waves and what needs you; a spec opens on its own page, its milestones a pipeline with a lane per repository. **Board** is a kanban of specs or milestones, **Notes graph** draws every note and `[[link]]` in a force layout with tunable forces, and **Activity** lists the brain's commits. The document you select, reviews and diagrams included, reads in a panel over the screen. Needs Chrome or Edge. |
+| `/brain-recall` | Reads the notes bearing on the current work. Skills do this on their own. |
+| `/brain-remember <fact>` | Drafts a note for the next `/brain-sync` to propose and commit. |
+| `/brain-sync` | Pulls with rebase, consolidates the notes drafted on this machine (you confirm each) and commits them, asking once per repository for a commit key, updates the timeline, then pushes. Nothing is pushed until you run it. |
 
-Each note holds one fact: frontmatter with `name`, a one-line `description`, a `type` (`feature`, `concept`, `decision`, `how-to`, `contract`) and a `layer` (`business` for what the product does and why, `application` for how the system is built), then the fact, linked to related notes with `[[name]]`. A note is **authored**, holding what the code cannot tell you (a reason, a trap, a contract), or **explored**, holding what the code does, for teammates who never open it. Explored notes carry the commit they were read at, so `/brain ask` and `/brain status` can say when they fall behind. Teammates who don't code need to clone only the brain. Recall runs `skills/brain/scripts/recall.mjs`, which filters the notes by repository and layer and ranks them against the work, so a skill reads a short list instead of every note. Obsidian can open the brain as a vault.
+Each note holds one fact: frontmatter with `name`, a one-line `description`, a `type` (`feature`, `concept`, `decision`, `how-to`, `contract`) and a `layer` (`business` for what the product does and why, `application` for how the system is built), then the fact, linked to related notes with `[[name]]`. A note is **authored**, holding what the code cannot tell you (a reason, a trap, a contract), or **explored**, holding what the code does, for teammates who never open it. Explored notes carry the commit they were read at, so `/brain-ask` and `/brain-status` can say when they fall behind. Teammates who don't code need to clone only the brain. Recall runs `skills/brain/scripts/recall.mjs`, which filters the notes by repository and layer and ranks them against the work, so a skill reads a short list instead of every note. Obsidian can open the brain as a vault.
 
-The pipeline uses the brain throughout. Every skill that reads the glossary and ADRs also reads the brain's notes on the repositories it works in. A `contract` note records which repositories consume an interface: a change to it becomes a question in `brainstorm`, a confirmed item in `write-spec`, an overlap in the in-flight check, an **escalate** flag in `review-changes`, and a one-way door in `open-pr`, with those repositories in its blast radius. Knowledge flows back as proposals you pick from: `diagnose` offers the root cause as a gotcha, landing a spec offers the tickets' gotchas and the arbiter's reasons, `/brain explore` offers undocumented dependencies on other repositories as contracts, `research` offers its verified answer, and `/brain ask` offers whatever the notes lacked.
+The pipeline uses the brain throughout. Every skill that reads the glossary and ADRs also reads the brain's notes on the repositories it works in. A `contract` note records which repositories consume an interface: a change to it becomes a question in `brainstorm`, a confirmed item in `write-spec`, an overlap in the in-flight check, an **escalate** flag in `review-changes`, and a one-way door in `open-pr`, with those repositories in its blast radius. Knowledge flows back as proposals you pick from: `diagnose` offers the root cause as a gotcha, landing a spec offers the tickets' gotchas and the arbiter's reasons, `/brain-explore` offers undocumented dependencies on other repositories as contracts, `research` offers its verified answer, and `/brain-ask` offers whatever the notes lacked.
 
 ## Skills used along the way
 
@@ -214,7 +214,7 @@ The pipeline uses the brain throughout. Every skill that reads the glossary and 
 | `codebase-design` | Vocabulary for deep modules: module, interface, seam, adapter, depth. |
 | `agent-writing` | How to write skills, `CLAUDE.md` and `AGENTS.md`. Used when editing this repo. |
 | `diagnose` | Diagnoses a hard bug or performance regression. It first builds a tight loop that goes red on the bug, then minimises the repro, ranks falsifiable hypotheses, and instruments one variable at a time. It fixes with a regression test at a correct seam, or records that no such seam exists. |
-| `brain` | The hub, behind one command: `setup`, `link`, `explore`, `status`, `ask`, `view`, `recall`, `remember` and `sync`. On its own, it reads a repository's notes before work and drafts a note when it learns something the repository doesn't record, for `sync` to consolidate. It syncs only when you ask. |
+| `brain` | The brain's format and the files the other skills share, with a map of the `brain-*` skills. On its own, the agent recalls a repository's notes (`brain-recall`) before work, and drafts a note (`brain-remember`) when it learns something the repository doesn't record, for `/brain-sync` to consolidate. |
 | `research` | Researches a question against primary sources in a background sub-agent. Saves the cited findings to the brain's `.brain/research/<slug>.md`. |
 | `prototype` | Builds a throwaway prototype that answers one design question: a shareable HTML demo for logic, or switchable variants for UI, each drafted in parallel by its own designer sub-agent. Keeps a UI prototype on a `prototype/<slug>` branch and a logic one in the brain's `.brain/prototypes/`, and records the verdict in the spec and as a brain decision. |
 | `refactor` | Scans hot spots for deepening and smell refactors, shows them as an HTML report saved to the brain's `.brain/refactors/<slug>/`, and brainstorms the one you pick. A contained refactor goes straight to `/write-tickets` and `/build`; a larger one starts at `/write-spec`. |
@@ -227,7 +227,7 @@ The pipeline skills (`write-spec`, `write-tickets`, `build`), `refactor` and `op
 
 ## Moving from alper-skills
 
-Install alper-brain in place of alper-skills, then run `/brain setup` in a brain with each repository open. Setup moves the repository's `.sdd/` into the brain's: each spec keeps its folder name unless its number is taken (then it is renumbered, and its branches renamed), gains its **Repos** line, its milestones move into that repository's track, and its research and refactor reports come along (its tours stay behind). The commit key from `.brain/settings.json` moves to the repository's card, and the **Spec workflow** section of its agent file is removed. The dashboard and the graph page are now the one brain page, `/brain view`. The alper-flow mod is built in as the workshop pane, opened with `/workshop`: uninstall `alper-flow@alper-mods`.
+Install alper-brain in place of alper-skills, then run `/brain-setup` in a brain with each repository open. Setup moves the repository's `.sdd/` into the brain's: each spec keeps its folder name unless its number is taken (then it is renumbered, and its branches renamed), gains its **Repos** line, its milestones move into that repository's track, and its research and refactor reports come along (its tours stay behind). The commit key from `.brain/settings.json` moves to the repository's card, and the **Spec workflow** section of its agent file is removed. The dashboard and the graph page are now the one brain page, `/brain-view`. The alper-flow mod is built in as the workshop pane, opened with `/workshop`: uninstall `alper-flow@alper-mods`.
 
 A spec ticketed before tracks keeps its milestones straight under `milestones/`, each naming its repository on a **Repo** line. The brain page and the workshop pane read it as it is, and the next `/build` on it moves it into tracks first: it renumbers each track's milestones and tickets from `001`, rewrites the **Depends on** lines and renames the milestone branches. A PR branch (`sdd/<spec>/pr-M<NNN>`) keeps its old number. A spec whose tickets depend on another track's tickets, from before **Builds after**, has those waits moved onto its milestones the same way.
 

@@ -281,8 +281,8 @@ const App = (function () {
       ${field('Repos', `<input data-repos value="${esc(backRepo || '')}" placeholder="${esc(repos.slice(0, 2).join(', ') || 'billing-api, web-app')}" class="${INPUT}" ${inputStyle}>`)}
       ${field('Description', `<input data-description placeholder="One line that stands alone" class="${INPUT}" ${inputStyle}>`)}
       ${field('Body', `<textarea data-body rows="6" placeholder="The fact first. A decision or how-to adds **Why:** and **How to apply:** lines." class="${INPUT}" ${inputStyle}></textarea>`)}
-      <div class="flex flex-wrap items-center gap-2"><button class="btn btn-accent text-[12px]" data-draft-save="${esc(id)}">Save the draft</button><span class="faint text-[11.5px]">into .brain/drafts/ · /brain sync shares it</span></div>
-      <div class="faint pt-1 text-[11.5px]">Or let Claude write it: ${ui.copyBtn(`/brain remember ${id}`)}</div></div>`);
+      <div class="flex flex-wrap items-center gap-2"><button class="btn btn-accent text-[12px]" data-draft-save="${esc(id)}">Save the draft</button><span class="faint text-[11.5px]">into .brain/drafts/ · /brain-sync shares it</span></div>
+      <div class="faint pt-1 text-[11.5px]">Or let Claude write it: ${ui.copyBtn(`/brain-remember ${id}`)}</div></div>`);
   }
   // reads a form's values and writes the file; a missing value stops it with a toast
   async function act(t) {
@@ -310,7 +310,7 @@ const App = (function () {
       const unknown = d.repos.find((r) => !S.D.repos.some((x) => x.slug === r));
       if (unknown) return toast(`${unknown} is not a registered repository`);
       if (d.type === 'contract' && d.repos.length < 2) return toast('A contract names at least two repos: its producer and a consumer');
-      return save(`.brain/drafts/${d.name}.md`, (old) => { if (old != null) throw new Error('a draft of that name already exists'); return draftNote(d, S.D.layout); }, `Drafted ${d.name}: /brain sync shares it`);
+      return save(`.brain/drafts/${d.name}.md`, (old) => { if (old != null) throw new Error('a draft of that name already exists'); return draftNote(d, S.D.layout); }, `Drafted ${d.name}: /brain-sync shares it`);
     }
   }
 
@@ -1232,7 +1232,7 @@ App.register('overview', {
     render(el, ctx) {
       const { ui } = ctx, esc = ui.esc;
       const all = ctx.D.timeline.commits.slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-      if (!all.length) { el.innerHTML = '<div class="mx-auto max-w-[1500px] p-5"><div class="text-[22px]">Activity</div><div class="muted mt-2">This brain has no timeline yet: timeline.json comes with /brain sync.</div></div>'; return; }
+      if (!all.length) { el.innerHTML = '<div class="mx-auto max-w-[1500px] p-5"><div class="text-[22px]">Activity</div><div class="muted mt-2">This brain has no timeline yet: timeline.json comes with /brain-sync.</div></div>'; return; }
       const authors = [...new Set(all.map((c) => c.author))], drafts = ctx.D.notes.filter((n) => n.draft || n.pending);
       const commits = all.filter((c) => (!author || c.author === author) && (!ctx.repo || c.changes.some((ch) => (ch.repos || []).includes(ctx.repo))) && (!ctx.q || (c.title + ' ' + c.changes.map((x) => x.note).join(' ')).toLowerCase().includes(ctx.q)));
       const dayOf = (c) => c.date.slice(0, 10);
@@ -1253,7 +1253,7 @@ App.register('overview', {
         <div class="grid grid-cols-4 gap-3">${ui.kpi('Commits', commits.length, `${authors.length} authors`)}${ui.kpi('Recorded', count('recorded'), 'new notes', 'done')}${ui.kpi('Updated', count('updated'), 'notes changed', 'ready')}${ui.kpi('Superseded', count('superseded') + count('deleted'), 'retired', 'active')}</div>
         <div class="panel">${ui.panelHead('Commit calendar', 'one square per day', day ? `<button data-day="" class="btn py-0.5 text-[12px]">Clear ${esc(day)} ✕</button>` : '')}
           <div class="flex items-start gap-3 overflow-x-auto px-4 pb-4 pt-3"><div class="faint mono flex flex-col gap-[3px] pt-px text-[9.5px] leading-[13px]">${['Mon', '', 'Wed', '', 'Fri', '', 'Sun'].map((d) => `<span>${d}&nbsp;</span>`).join('')}</div>${cal}</div></div>
-        ${drafts.length ? `<div class="panel">${ui.panelHead('Not shared yet', `${drafts.length} draft${drafts.length === 1 ? '' : 's'} on this machine`, ui.copyBtn('/brain sync', 'Share them'))}
+        ${drafts.length ? `<div class="panel">${ui.panelHead('Not shared yet', `${drafts.length} draft${drafts.length === 1 ? '' : 's'} on this machine`, ui.copyBtn('/brain-sync', 'Share them'))}
           <div class="flex flex-wrap gap-1.5 px-4 pb-4 pt-3">${drafts.map((n) => `<span class="chip clickable" data-sel="note|${esc(n.id)}" style="background:var(--panel-2)">${(n.repos || []).slice(0, 1).map(ui.repoDot).join('')}${esc(n.id)}<span class="faint">${esc(n.draft ? 'new' : 'changes ' + n.pending)}</span></span>`).join('')}</div></div>` : ''}
         <div class="panel">${ui.panelHead(day ? 'Commits on ' + day : 'Latest commits', day ? '' : `the last ${shown.length}`)}
           <div class="px-4 pb-3 pt-2">${groups.map(([d, cs]) => `<div class="eyebrow mt-3 mb-1.5">${new Date(d + 'T00:00:00Z').toLocaleDateString('en', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' })}</div>
@@ -1666,7 +1666,7 @@ async function addBrain() {
   try { handle = await window.showDirectoryPicker({ id: 'brain', mode: 'read' }); } catch { return; }
   for (const b of state.brains) if (await b.handle.isSameEntry(handle).catch(() => false)) return goBrain(b.id);
   try { await handle.getFileHandle('BRAIN.md'); } catch {
-    state.notice = `No <code>BRAIN.md</code> in <b>${esc(handle.name)}</b>. Pick the brain's folder, the one holding <code>BRAIN.md</code>; <code>/brain setup</code> creates one.`;
+    state.notice = `No <code>BRAIN.md</code> in <b>${esc(handle.name)}</b>. Pick the brain's folder, the one holding <code>BRAIN.md</code>; <code>/brain-setup</code> creates one.`;
     return state.brain ? goBrain(null) : showHome();
   }
   state.notice = '';

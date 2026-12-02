@@ -63,7 +63,7 @@ Once squashed, a milestone is unlanded and resumes in LAND.md, which writes `lan
    - When `noneOpen`, claim the repositories by **Locks**, then follow LAND.md's **When no milestone is open** instead.
    - Check the repository of every track holding an open or unlanded milestone, and claim them by **Locks**. Then ask the user, in one message, whatever the call's arguments and this conversation have not already answered:
      - whether the build holding each repository a `held:` line names has stopped, so this call takes it over;
-     - to run `/brain link` for any repository in `unlinked`, and `/add-dir <root>` for any not open;
+     - to run `/brain-link` for any repository in `unlinked`, and `/add-dir <root>` for any not open;
      - to clean any whose `repo.clean` is false, since the commits must hold only this spec's work;
      - for the base branch of any repository whose `repo.base` is missing;
      - for the base, and from a release branch its next version, of any repository with a `repo.releases`, by RELEASE.md's **Offer**; when the user names a release branch as a base, make that offer as soon as they name it;
