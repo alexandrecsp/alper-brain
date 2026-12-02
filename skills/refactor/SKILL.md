@@ -64,7 +64,7 @@ Scan the **working repository**, by [FORMAT.md](../brain/references/FORMAT.md). 
 
 7. **Hand over.** Give the user the size, the deciding test, and the next step, so they can override it:
 
-   - **Contained**: `/write-tickets`, straight from this conversation with no spec, cutting one milestone of one ticket, then `/build`.
-   - **Staged**: `/write-spec`, then `/write-tickets`, then `/build`. `/write-tickets` cuts a refactor that crosses a contract by its CONTRACT-CHANGE.md (expand in the producer, migrate each consumer, contract), with the producer and every consumer in the spec's **Repos**, and one whose blast radius spans the repository by its WIDE-REFACTOR.md.
+   - **Contained**: `/to-spec`, then `/build`. Its spec is short: one story, one seam, and one milestone of one ticket.
+   - **Staged**: `/to-spec`, then `/build`. `/to-spec` cuts a refactor that crosses a contract by its CONTRACT-CHANGE.md (expand in the producer, migrate each consumer, contract), with the producer and every consumer in the spec's **Repos**, and one whose blast radius spans the repository by its WIDE-REFACTOR.md.
 
    Done when the user has the next step; or, after a rejection, the record offer is answered or skipped for a passing reason, and any record accepted is written to its ADR or sits in a draft.

@@ -21,7 +21,7 @@ Replace each guidance line with its content. Name an interface between repositor
 
 ## Shape
 
-The **milestone shape**, by [DIAGRAMS.md](../../write-spec/references/DIAGRAMS.md).
+The **milestone shape**, by [DIAGRAMS.md](DIAGRAMS.md).
 ```
 
 ## NNN-<ticket-slug>.md
@@ -39,7 +39,7 @@ The **milestone shape**, by [DIAGRAMS.md](../../write-spec/references/DIAGRAMS.m
 
 ## What to build
 
-The end-to-end behaviour this ticket makes work, from the user's perspective, rather than a layer-by-layer implementation list. When its path calls or offers an interface that a milestone in another repository changes, name that interface's shape as that milestone leaves it. Name the milestone as `<slug>/NNN`. Then its **tracer bullet**, by [DIAGRAMS.md](../../write-spec/references/DIAGRAMS.md).
+The end-to-end behaviour this ticket makes work, from the user's perspective, rather than a layer-by-layer implementation list. When its path calls or offers an interface that a milestone in another repository changes, name that interface's shape as that milestone leaves it. Name the milestone as `<slug>/NNN`. Then its **tracer bullet**, by [DIAGRAMS.md](DIAGRAMS.md).
 
 ## Design patterns
 

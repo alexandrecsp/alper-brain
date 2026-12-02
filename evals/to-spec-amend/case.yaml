@@ -1,7 +1,7 @@
 schema_version: "1.1"
-name: write-tickets-amend
-description: /write-tickets --amend adds a story to a spec mid-build, records the amendment and writes new tickets, leaving the built ticket alone.
-tags: [write-tickets, amend]
+name: to-spec-amend
+description: /to-spec --amend adds a story to a spec mid-build, records the amendment and writes new tickets, leaving the built ticket alone.
+tags: [to-spec, amend]
 runs: 2
 expected_outcome: spec.md gains an Amended bullet, a new ticket numbered after 001 is written, and ticket 001 is never edited.
 context:

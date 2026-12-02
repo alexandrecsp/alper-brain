@@ -12,7 +12,7 @@ One self-contained HTML file, a **shareable demo**, in which anyone drives a sta
    - **A state machine**, with explicit states and transitions, when which actions are legal right now is part of the question.
    - **A set of pure functions** over a plain data type, when there is no current state, only transformations.
    - **A class with a clear method surface**, when the logic genuinely owns ongoing internal state.
-   - **One module per side**, when the question is a contract between repositories: the producer and each consumer as separate pure modules that exchange only messages in the contract's shape. The page gives each side its own state panel and shows the messages in flight, and the scenarios include an old consumer meeting the new shape, as [CONTRACT-CHANGE.md](../../write-tickets/references/CONTRACT-CHANGE.md)'s expand step leaves it.
+   - **One module per side**, when the question is a contract between repositories: the producer and each consumer as separate pure modules that exchange only messages in the contract's shape. The page gives each side its own state panel and shows the messages in flight, and the scenarios include an old consumer meeting the new shape, as [CONTRACT-CHANGE.md](../../to-spec/references/CONTRACT-CHANGE.md)'s expand step leaves it.
 
    When the question is a choice between two models, write both as pure modules behind the same actions, and play every scenario through both side by side: the verdict comes from where they diverge. Done when every action the question needs exists in the module, and the module holds no reference to the page.
 

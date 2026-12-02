@@ -1,4 +1,4 @@
-// Reading the files write-tickets writes into the brain's .brain/ and /build updates:
+// Reading the files to-spec writes into the brain's .brain/ and /build updates:
 // .brain/specs/NNN-<spec>/milestones/<repo>/NNN-<milestone>/{milestone.md, review.md, NNN-<ticket>.md}
 // A spec ticketed before tracks has no <repo> folder: its milestones sit straight under milestones/.
 

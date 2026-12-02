@@ -224,7 +224,7 @@ A change's `action` is `recorded`, `updated`, `superseded` (a decision's `status
 
 ## Specs
 
-Specs live in `.brain/specs/`, numbered `NNN` in one sequence across every repository: [SPEC-ID.md](../../write-spec/references/SPEC-ID.md) resolves the short forms users type. A spec can change several repositories.
+Specs live in `.brain/specs/`, numbered `NNN` in one sequence across every repository: [SPEC-ID.md](../../to-spec/references/SPEC-ID.md) resolves the short forms users type. A spec can change several repositories.
 
 A spec's milestones sit in one **track** per repository it changes: the folder `milestones/<slug>/`, whose name is the repository every milestone in it builds in. A track numbers its milestones `001` upwards, and its tickets `001` upwards across those milestones, and builds and lands them in number order. A number names a milestone or ticket inside its own track; from anywhere else, write `<slug>/NNN`. Tracks wait on each other only at milestones: a ticket's **Depends on** of `003, 004` names tickets of its own track, and a milestone's **Builds after** of `web-app/002` names `web-app`'s milestone `002`. A spec ticketed before **Builds after** may hold `<slug>/NNN` in a ticket's **Depends on**; `build` moves it onto the milestone, by [MIGRATE.md](MIGRATE.md)'s **Builds after**.
 
@@ -238,7 +238,7 @@ A spec ticketed before tracks has the **flat layout**: its milestones sit straig
 | **Landings** | `spec.md` | each landing in the order it reached its base, as `<slug> <NNN>` or `<slug> <NNN>-<NNN>`: the slug, a space (not the `/` of an id), then the first and last of the track's milestones it put on the base, or the one; entries separated by `; `, such as `billing-api 001; web-app 001-002`. Absent until the first landing |
 | **Landed** | `spec.md` | one `<slug>@<SHA>` entry per repository, written once every milestone has landed |
 | **Merged** | `spec.md` | one `<slug>@<SHA>` entry per repository whose remote holds the spec's work: the commit on `origin/<base>` that holds the repository's last landing, written by `pr --merged`. Absent until the first merge |
-| **Abandoned** | `spec.md` | the user's reason the spec will never be built, under its **Key** line, by [IN-FLIGHT.md](../../write-spec/references/IN-FLIGHT.md); absent otherwise |
+| **Abandoned** | `spec.md` | the user's reason the spec will never be built, under its **Key** line, by [IN-FLIGHT.md](../../to-spec/references/IN-FLIGHT.md); absent otherwise |
 | **Builds after** | `milestone.md` | the milestones of other tracks it starts building after they squash, and reaches its base after, as `<slug>/NNN` ids, or `None`. Absent in the flat layout |
 | **Lands after** | `milestone.md` | the milestones of other tracks it reaches its base after while building beside them, as `<slug>/NNN` ids, or `None`; only a contract change's order writes them. Absent in the flat layout |
 | **Landed** | `milestone.md` | the SHA its squash became on its repository's base once it landed, or `none` |

@@ -17,7 +17,7 @@ Find `sdd`, the spec, its landings and each landing's head branch as [SKILL.md](
    - `stopped: foreign`: the local base holds commits that are not this spec's. Show the user what it printed and leave the base as it is; they move those commits, then you run it again.
    - `stopped: dirty`: the checked-out base has uncommitted changes. Ask the user to commit or stash them, then run the same command again.
 
-   For a PR that is `OPEN`, report its URL. For a PR that is `CLOSED` and not merged, report that the spec's work never reached the remote in that repository: the user decides whether to reopen it, or to mark the spec abandoned by [IN-FLIGHT.md](../../write-spec/references/IN-FLIGHT.md).
+   For a PR that is `OPEN`, report its URL. For a PR that is `CLOSED` and not merged, report that the spec's work never reached the remote in that repository: the user decides whether to reopen it, or to mark the spec abandoned by [IN-FLIGHT.md](../../to-spec/references/IN-FLIGHT.md).
 
    Done when each repository picked is merged, or you have reported what it waits on.
 

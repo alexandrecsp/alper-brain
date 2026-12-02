@@ -149,7 +149,7 @@ const App = (function () {
     repoDot: (slug) => `<span class="inline-block h-2 w-2 shrink-0 rounded-full" style="background:${repoColor(slug)}"></span>`,
     // the command that moves a spec on, to paste into Claude Code: tickets for a spec without them, else its next /build
     nextCmd: (sp) => (sp.landed || sp.abandoned || sp.status === 'waiting' ? null
-      : !sp.milestones.length ? { cmd: `/write-tickets ${sp.num}`, label: 'Ticket it' }
+      : !sp.milestones.length ? { cmd: `/to-spec ${sp.num}`, label: 'Ticket it' }
       : { cmd: `/build ${sp.num}`, label: sp.status === 'landing' ? 'Land it' : sp.status === 'attention' || sp.status === 'blocked' ? 'Unblock it' : 'Build its next frontier' }),
     copyBtn: (cmd, label) => `<button class="btn text-[12px]" data-copy="${esc(cmd)}" title="Copy, then paste it into Claude Code">${label ? `<span class="muted">${esc(label)}</span>` : ''}<span class="mono">${esc(cmd)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="faint"><path d="M8 8h12v12H8zM4 16V4h12"/></svg></button>`,
   };
@@ -220,7 +220,7 @@ const App = (function () {
   // ============================================================ actions
   // The page writes only what the plugin's files already define: an escalated finding's Answer line (build's step 7),
   // a draft note in .brain/drafts/ (FORMAT.md's Drafts) and a spec's Abandoned line (under its Key line, by
-  // write-spec's IN-FLIGHT.md). Each write re-reads the file from disk first, so it keeps what a running build wrote
+  // to-spec's IN-FLIGHT.md). Each write re-reads the file from disk first, so it keeps what a running build wrote
   // since the page last read it. Everything else is a command to copy into Claude Code.
   const FINDING_LINE = /^\s*(?:[-*]\s+|#{1,4}\s+)?(?:\*\*)?(?:ST|SP|CN)\d+\b/;
   // a review's findings, each running from its ID (ST1, SP2, CN3) to the next, the same split as toData's awaitingOf
@@ -402,7 +402,7 @@ const App = (function () {
   }
 
   // Mermaid loads on the first diagram; drawn diagrams are cached by source, so a live reload never redraws one. A block
-  // that fails to parse stays as code with the error under it, as write-spec's DIAGRAMS.md promises.
+  // that fails to parse stays as code with the error under it, as to-spec's DIAGRAMS.md promises.
   let mermaidLib = null, mermaidSeq = 0; const mermaidDrawn = new Map();
   async function drawMermaid(root) {
     const codes = [...root.querySelectorAll('pre > code.language-mermaid')];

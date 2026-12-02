@@ -8,8 +8,8 @@ The **Drain** reports each blocked track with what stopped it and the user's opt
 
 | What stopped the track | What it wrote | The user's options |
 |---|---|---|
-| A ticket its builder and fixer could not build | the ticket's **Status** `blocked`, its Notes saying why | Change the ticket (its criteria, or a hint in its Notes), then run `/build` again for a fresh builder. Build it by hand on the milestone's branch, commit, then run `/build <spec-id> — <ticket> done at <SHA>`. Split or drop it with `/write-tickets <spec-id> --amend`. |
-| A check that failed after two fixes | the milestone's **Phase** `failed`, before its squash | Fix it by hand on the milestone's branch and commit, then run `/build` again: the check runs again. When the check itself is wrong, change its **Done when** with `/write-tickets <spec-id> --amend`. |
+| A ticket its builder and fixer could not build | the ticket's **Status** `blocked`, its Notes saying why | Change the ticket (its criteria, or a hint in its Notes), then run `/build` again for a fresh builder. Build it by hand on the milestone's branch, commit, then run `/build <spec-id> — <ticket> done at <SHA>`. Split or drop it with `/to-spec <spec-id> --amend`. |
+| A check that failed after two fixes | the milestone's **Phase** `failed`, before its squash | Fix it by hand on the milestone's branch and commit, then run `/build` again: the check runs again. When the check itself is wrong, change its **Done when** with `/to-spec <spec-id> --amend`. |
 | Escalated findings left to the user | the milestone's **Phase** `ask` | Answer each one at the next `/build`, or tell it to leave them to the arbiter. |
 | A landing stopped | as LAND.md's **When it stops** says | Follow LAND.md's line for that stop, then run `/build` again. A fix by hand on `sdd/<spec-folder>/spec` must go into the squash of the milestone it fixes, keeping that squash's message and its `Sdd-Milestone` trailer: a commit left on top of the squash is outside the suite's run, and a squash without its trailer is lost. |
 | A repository with uncommitted changes | nothing | Commit or stash them, then run `/build` again. |
