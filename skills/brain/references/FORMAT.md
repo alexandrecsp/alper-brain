@@ -26,7 +26,6 @@ The shape of the second brain: the team's notes on every repository, shared, and
     │           ├── NNN-<ticket-slug>.md
     │           └── review.md
     ├── research/<slug>.md                ← cited findings from `research`, with `<slug>/<group>.md` beside it when it fans out
-    ├── tours/<repo-slug>/                ← onboarding tours from `onboard`
     ├── refactors/<repo-slug>/            ← reports from `refactor`
     ├── prototypes/<slug>.html            ← logic prototypes from `prototype`
     ├── snapshots/<repo-slug>/            ← a repository's default branch, checked out while a skill reads it

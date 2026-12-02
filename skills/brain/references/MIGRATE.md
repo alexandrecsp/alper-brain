@@ -16,9 +16,9 @@ Move a repository's old `.sdd/`, from before the brain held the pipeline's work,
 
    Done when every picked spec is in the brain with its lines rewritten and its milestones in their track, and every **Depends on** names a folder that exists.
 
-4. **Copy the reports.** Copy `research/*.md` to the brain's `.brain/research/`, `tours/*` to `.brain/tours/<slug>/` and `refactors/*` to `.brain/refactors/<slug>/`, adding a numeric suffix to a name already taken. Done when every file is copied.
+4. **Copy the reports.** Copy `research/*.md` to the brain's `.brain/research/` and `refactors/*` to `.brain/refactors/<slug>/`, adding a numeric suffix to a name already taken. A `tours/` folder stays where it is: the brain holds no tours. Done when every research and refactor file is copied.
 
-5. **Remove the old folder.** Show the user what was copied, then ask whether to delete the repository's `.sdd/`; delete it when they agree, and leave the line in `.git/info/exclude` alone. Done when the user agreed and the folder is gone, or chose to keep it.
+5. **Remove the old folder.** Show the user what was copied, and each tour left in `tours/`, which deleting `.sdd/` deletes with it; then ask whether to delete the repository's `.sdd/`; delete it when they agree, and leave the line in `.git/info/exclude` alone. Done when the user agreed and the folder is gone, or chose to keep it.
 
 ## The brain's `.sdd/`
 
