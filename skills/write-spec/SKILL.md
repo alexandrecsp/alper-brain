@@ -18,7 +18,7 @@ The spec lives in the active brain's `.brain/specs/` and can change several repo
 
 3. **Sketch the seams.** Pick the seams where tests will prove the feature works. Each seam sits in one repository and runs in one of its suites (its card's `unit` or `e2e`), since each milestone checks itself in one repository. Prefer existing seams to new ones, and the highest seam that still reaches the behaviour; propose a new seam at the highest point you can. A changed contract gets a seam on each side, by [CONTRACTS.md](../tdd/references/CONTRACTS.md): in the producer, one proving it offers the new shape (and still the old, while consumers migrate), and in each consumer, one proving it handles the shape. Fewer is better; one per repository is ideal. Done when every behaviour discussed is reachable from a listed seam, every repository in **Repos** has at least one, and each seam names its repository and suite.
 
-4. **Record patterns.** Take the pattern choices the conversation settled, including a decision that none is needed. When the conversation never weighed patterns, invoke the `design-patterns` skill and choose them by its rules. Done when each choice has its Pattern, Where and Why, or the spec states that none is needed.
+4. **Record patterns.** Take the pattern choices the conversation settled, including a decision that none is needed. When the conversation never weighed patterns, invoke the `codebase-patterns` skill and choose them by its rules. Done when each choice has its Pattern, Where and Why, or the spec states that none is needed.
 
 5. **Confirm.** Show the user, each with your recommendation:
 

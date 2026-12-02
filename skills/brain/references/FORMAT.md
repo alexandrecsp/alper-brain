@@ -238,7 +238,7 @@ A spec ticketed before tracks has the **flat layout**: its milestones sit straig
 | **Base** | `spec.md` | one `<slug>@<branch>` entry per repository: the branch its milestones land on |
 | **Landings** | `spec.md` | each landing in the order it reached its base, as `<slug> <NNN>` or `<slug> <NNN>-<NNN>`: the slug, a space (not the `/` of an id), then the first and last of the track's milestones it put on the base, or the one; entries separated by `; `, such as `billing-api 001; web-app 001-002`. Absent until the first landing |
 | **Landed** | `spec.md` | one `<slug>@<SHA>` entry per repository, written once every milestone has landed |
-| **Merged** | `spec.md` | one `<slug>@<SHA>` entry per repository whose remote holds the spec's work: the commit on `origin/<base>` that holds the repository's last landing, written by `open-pr --merged`. Absent until the first merge |
+| **Merged** | `spec.md` | one `<slug>@<SHA>` entry per repository whose remote holds the spec's work: the commit on `origin/<base>` that holds the repository's last landing, written by `pr --merged`. Absent until the first merge |
 | **Abandoned** | `spec.md` | the user's reason the spec will never be built, under its **Key** line, by [IN-FLIGHT.md](../../write-spec/references/IN-FLIGHT.md); absent otherwise |
 | **Builds after** | `milestone.md` | the milestones of other tracks it starts building after they squash, and reaches its base after, as `<slug>/NNN` ids, or `None`. Absent in the flat layout |
 | **Lands after** | `milestone.md` | the milestones of other tracks it reaches its base after while building beside them, as `<slug>/NNN` ids, or `None`; only a contract change's order writes them. Absent in the flat layout |

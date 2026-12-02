@@ -1,5 +1,5 @@
 ---
-name: project-structure
+name: codebase-structure
 description: Folder layout and file names: the working repository's docs/STRUCTURE.md, else the default hexagonal layout for frontend, backend and full-stack apps. Use when creating, moving or naming a file, starting a project, or recording a repository's layout.
 user-invocable: false
 metadata:

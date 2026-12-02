@@ -1,5 +1,5 @@
 ---
-name: design-patterns
+name: codebase-patterns
 description: Design patterns and the rules for choosing one. Use when deciding whether a problem calls for a pattern, or recording a pattern choice.
 user-invocable: false
 metadata:
@@ -12,7 +12,7 @@ Each pattern name below is used exactly as written: the name alone carries its s
 
 - **Weigh every module the design builds or changes, and every contract between repositories it changes** (the module map's nodes and the arrows crossing its subgraphs). Each ends with a pattern and its Why, or with none needed.
 - **Choose a pattern only for a problem the code has.** Name that problem as the pattern's "Why". Code that has no such problem gets no pattern; an unneeded pattern is Speculative Generality.
-- **The layout's patterns come with it.** The repository's `docs/STRUCTURE.md`, or `project-structure` when it has none, already places Ports and Adapters, a Repository per aggregate, Dependency Injection at the composition root, and an adapter per driven port. Give them a row only where the design departs from the layout.
+- **The layout's patterns come with it.** The repository's `docs/STRUCTURE.md`, or `codebase-structure` when it has none, already places Ports and Adapters, a Repository per aggregate, Dependency Injection at the composition root, and an adapter per driven port. Give them a row only where the design departs from the layout.
 - **Prefer what is already in play.** For each problem, find the pattern its repository already uses for the same problem in the area touched, read by the repository's root ([FORMAT.md](../brain/references/FORMAT.md)), and in the brain's `decision` notes on it; choose the same one. Across repositories, what is in play is what the contract's `contract` note and its producer already use. Done when each problem names the pattern in play, or that none is.
 - **A pattern from outside this catalogue** may be chosen when a well-known source names it. Give it the same "Why".
 
@@ -40,7 +40,7 @@ A spec's rows stay on this machine. A choice the next change must repeat outlive
 **Behaviour**: Observer and Chain of Responsibility, by their textbook intent, plus:
 - **Strategy**: one step has interchangeable algorithms chosen per call or per configuration.
 - **State**: an object's behaviour changes with an explicit state, and the legal transitions matter.
-- **Command**: actions must be queued, logged, undone or retried as values, each carrying its own execution. A use case's input, which `project-structure` also calls a command, is data only and is not this pattern.
+- **Command**: actions must be queued, logged, undone or retried as values, each carrying its own execution. A use case's input, which `codebase-structure` also calls a command, is data only and is not this pattern.
 - **Template Method**: several variants share a fixed sequence and differ in a few steps. Prefer Strategy when the steps vary independently.
 
 **Application**: Repository, Unit of Work and Pipeline, by their textbook intent, plus:

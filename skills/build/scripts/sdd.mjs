@@ -44,7 +44,7 @@
 //     Build's **Locks**: claims each repository the spec still changes in .brain/locks/<slug>.json. Exits 1 with a
 //     `held:` line per repository another spec's build holds, unless --take. `unlock` releases this spec's claims.
 //   node sdd.mjs merged <spec-id|spec-folder> --track <slug> [--brain <brain>] [--commit <sha>] [--realign]
-//     open-pr's **Follow the merge**: once origin/<base> (as last fetched) holds the track's last landing, or the
+//     pr's **Follow the merge**: once origin/<base> (as last fetched) holds the track's last landing, or the
 //     PR's merge --commit, brings the local base level with it and records spec.md's **Merged** entry. Exits 1 with
 //     `stopped: <why>`, and `drops:` lines for the squashes --realign would drop from the local base.
 //
@@ -866,7 +866,7 @@ export const contextBlock = (path, agent, { writes = [], branch: onBranch } = {}
   const card = [join(brain, 'notes', 'repos', track, 'REPO.md'), join(brain, 'repos', track, 'REPO.md')].find(existsSync) ?? join(brain, 'notes', 'repos', track, 'REPO.md')
   const docs = [
     ...['docs/STRUCTURE.md', 'GLOSSARY-MAP.md', 'GLOSSARY.md', 'docs/adr/', ...(agent === 'reviewer' ? ['CLAUDE.md', 'AGENTS.md'] : [])].map((f) => join(root, f)).filter((p) => existsSync(p)),
-    ...(changes ? ['skills/project-structure/SKILL.md', 'skills/codebase-design/SKILL.md'].map((f) => join(PLUGIN, f)) : []),
+    ...(changes ? ['skills/codebase-structure/SKILL.md', 'skills/codebase-design/SKILL.md'].map((f) => join(PLUGIN, f)) : []),
     ...(agent === 'fixer' ? [join(PLUGIN, 'agents', 'builder.md')] : []),
     ...(agent === 'reviewer' ? [join(PLUGIN, 'skills', 'review-changes', 'references', 'SMELLS.md')] : []),
     ...(changes ? [join(PLUGIN, 'skills', 'build', 'scripts', 'sdd.mjs')] : []),
@@ -1096,7 +1096,7 @@ export const unlock = (specDir) => {
 }
 
 /**
- * open-pr's **Follow the merge** in one call, for one track of a landed spec: finds the commit on `origin/<base>`, as
+ * pr's **Follow the merge** in one call, for one track of a landed spec: finds the commit on `origin/<base>`, as
  * last fetched, that holds the track's last landing (its **Landed** SHA when the remote kept it, as a fast-forward or
  * a merge commit does, else the `commit` its PR merged as, after a squash or rebase merge), brings the local base level
  * with `origin/<base>`, and writes `<slug>@<SHA>` into spec.md's **Merged** line. The local base drops only this

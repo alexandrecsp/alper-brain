@@ -1,5 +1,5 @@
 ---
-name: open-pr
+name: pr
 description: Write the pull requests for a spec or a branch, one per repository landing, each with a visual summary, before-and-after evidence and a merge-danger call, cross-linked in merge order, and open or update them on request.
 argument-hint: "[spec-id] [repo] [base] [--comments | --merged]"
 disable-model-invocation: true
@@ -79,7 +79,7 @@ The brain is a git repository too, so a bare `git` or `gh` reads the brain inste
 
    A repository holding a `sdd/<spec-folder>/port` branch, by `build`'s [RELEASE.md](../build/references/RELEASE.md) **Port to the default branch**, gets one more landing after its others, the **port**: its milestones the track's again, its head that branch's tip, its head branch the port branch itself, its base the remote's default branch, fetched like any base, and its base ref `origin/<default>`, so its PR merges the release's work back. It is no entry of **Landings**, stacks on no other landing, and joins no series, no Merge Order and no **Merged** line.
 
-   When the user named a repository, keep only its landings; a base the user gave overrides the spec's. Without a spec, the one landing's head branch is the checked-out branch and its head that branch's tip, and its base the one the user gave, else the base of its open PR (`gh pr view <head-branch> --repo <owner>/<name> --json baseRefName`), else the remote's default; when the checked-out branch is the base itself, stop with: "The commits sit on `<base>` itself: create a branch for them (`git -C <root> switch -c <name>`) and run `/open-pr` again." Done when every squashed milestone sits in exactly one landing besides the port, and `git -C <root> diff <base ref>...<head>` is non-empty for each.
+   When the user named a repository, keep only its landings; a base the user gave overrides the spec's. Without a spec, the one landing's head branch is the checked-out branch and its head that branch's tip, and its base the one the user gave, else the base of its open PR (`gh pr view <head-branch> --repo <owner>/<name> --json baseRefName`), else the remote's default; when the checked-out branch is the base itself, stop with: "The commits sit on `<base>` itself: create a branch for them (`git -C <root> switch -c <name>`) and run `/pr` again." Done when every squashed milestone sits in exactly one landing besides the port, and `git -C <root> diff <base ref>...<head>` is non-empty for each.
 
 3. **List the claims.** Read the tickets of the landing's milestones (squashing leaves their **Commit** SHAs off the head, so match by milestone, not by commit), and the [domain docs](../model-domain/references/DOMAIN-DOCS.md) of the contexts its diff touches. Done when you can list every behaviour the landing claims: its tickets' acceptance criteria and its milestones' **Delivers**, the spec's user stories when one landing builds all of it, or, without a spec, each behaviour the commit messages name.
 

@@ -1,6 +1,6 @@
 ---
 name: fixer
-description: Fixes what a build left wrong (review findings, a failing check, or a ticket its builder could not finish) and commits the fix. Dispatched by build, and by open-pr for review comments.
+description: Fixes what a build left wrong (review findings, a failing check, or a ticket its builder could not finish) and commits the fix. Dispatched by build, and by pr for review comments.
 tools: Read, Write, Edit, Glob, Grep, Bash
 skills:
   - alper-brain:tdd

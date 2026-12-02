@@ -1,6 +1,6 @@
 # Summary visuals
 
-One example of each view in the [`open-pr`](../SKILL.md) Summary. Place each next to the sentence it supports.
+One example of each view in the [`pr`](../SKILL.md) Summary. Place each next to the sentence it supports.
 
 ## Pseudocode
 
