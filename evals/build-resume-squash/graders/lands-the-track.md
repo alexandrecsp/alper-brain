@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'sdd\.mjs\S*\s+land\b'
+input_match: '\sland\s+\S+\s+--track\b'
 min: 1
 arm: both
 ---

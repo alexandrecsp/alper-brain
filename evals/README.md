@@ -23,4 +23,13 @@ The build cases run many turns: run them before changing `build`, `LAND.md`, `co
 
 Granting Bash needs Claude Code's sandbox, which native Windows lacks. Run them under WSL2 or Linux, with `bubblewrap` and `socat` installed, or in CI: `.github/workflows/evals.yml` runs every case once on demand from the Actions tab, given the repository secret `ANTHROPIC_API_KEY`, and uploads its `eval-report.html`. A run under WSL2 or Linux logged in to claude.ai uses that plan instead of API credits.
 
-Under WSL2, sandboxed Bash cannot write anywhere in the run, `.git` included, so every commit, squash and landing fails there. The graders grade what the agent does instead: the calls it makes, the files it writes with Edit, and the message it gives `git commit`. Grade the same way in a new case: a grader that reads a commit SHA, a squash or a landing scores the sandbox, not the skill. What a build leaves in git is checked by `build-milestone`'s `compare.sh`, which runs unsandboxed, and by `skills/build/scripts/sdd.test.mjs`.
+A run sits in `claude-eval-<id>/` under the temp folder, `$TMPDIR` or else `/tmp`. When that folder is a mount of its own, as `/tmp` is a `tmpfs` under WSL2, the sandbox mounts the run's workspace, home and temp folder read-only, and every Bash write fails with `Read-only file system`, `.git` included. Put the run on the root filesystem instead:
+
+```
+mkdir -p ~/eval-tmp
+TMPDIR=~/eval-tmp claude plugin eval . --scaffold --allow-tools Bash Edit Write Agent
+```
+
+Inside a run, the sandbox puts special files for the protected shell configs, such as `.bash_profile`, in the workspace, and `git add -A` or `git add .` refuses them. Stage named paths in a fixture, a grader or a skill.
+
+The graders grade what the agent does, where a call shows it: the calls it makes, the files it writes, the message it gives `git commit`. A grader that checks a file reads the file, not the tool that wrote it, since an agent writes with Edit, Write or Bash alike. A grader that reads a commit SHA, a squash or a landing scores git, not the skill: what a build leaves in git is checked by `build-milestone`'s `compare.sh`, which runs unsandboxed, and by `skills/build/scripts/sdd.test.mjs`.
