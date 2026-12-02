@@ -2,6 +2,22 @@
 
 Each release lists what changed for a user of the plugin. **Migrates by itself** means the next command on an old brain or spec moves it to the new form; you do nothing.
 
+## 3.0.0
+
+Commands change names, so this release breaks what you type. Specs, notes and branches are unchanged. README's **Moving from 2.x** lists each old command with its new one.
+
+### Changed
+
+- **One command and one approval for a spec and its tickets.** `/to-spec` takes the place of `/write-spec` and `/write-tickets`. It reads each repository once, then shows you the decisions and the breakdown in one message, and writes both once you approve. `/to-spec <spec-id> --amend` takes the place of `/write-tickets <spec-id> --amend`, also with one approval. A spec `/write-spec` wrote, with no tickets yet, gets them from `/to-spec <spec-id>`.
+- **Every repository a spec changes must be linked** before `/to-spec` plans it, since the agent reads its code to cut the tickets. A repository the work only reads can stay unlinked and is planned from its notes.
+- **Each brain action is its own command:** `/brain-setup`, `/brain-link`, `/brain-explore`, `/brain-status`, `/brain-ask`, `/brain-view`, `/brain-recall`, `/brain-remember` and `/brain-sync`, in place of `/brain <action>`. The agent can no longer start `/brain-setup`, `/brain-explore` or `/brain-sync` on its own; only you can. The `CLAUDE.md` line an earlier `/brain setup` wrote in your brain still works.
+- **`/open-pr` is `/pr`.**
+- **Reference skills renamed:** `agent-writing` is `write-for-agents`, `design-patterns` is `codebase-patterns`, and `project-structure` is `codebase-structure`. You only notice this when you ask for one by name.
+
+### Removed
+
+- **`/onboard`** and its tours. `/brain-explore` still drafts each contract no note records. A brain's `.brain/tours/` is no longer read: delete it when you like.
+
 ## 2.1.0
 
 ### New

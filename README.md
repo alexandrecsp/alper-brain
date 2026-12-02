@@ -44,9 +44,8 @@ The skills then show up as `/alper-brain:<name>`. Below they are written by thei
 ```
 /brainstorm  ──────────────  a shared understanding: What, then How
         │
-/write-spec  ─────────────────  .brain/specs/NNN-<slug>/spec.md, naming the repositories it changes
-        │
-/write-tickets  ──────────────  one track of milestones per repository, with tickets
+/to-spec  ────────────────  .brain/specs/NNN-<slug>/: the spec, naming the repositories it changes,
+                             and one track of milestones per repository, with tickets, approved once
         │
 /build  (one frontier per call: each track's next milestone) ┐
    ├─ branch sdd/<spec>/M<NNN> in each track's repository
@@ -60,39 +59,37 @@ The skills then show up as `/alper-brain:<name>`. Below they are written by thei
    └─ land the rest → record the spec's landing → offer what was learned as notes
 ```
 
-Each stage writes files the next one reads, and each ends by telling you the next command to run. The files carry Mermaid diagrams so you can take them in at a glance: the spec has the user's **journey** and a **module map**, grouped by repository when it spans several, each milestone its slice of that map, each ticket its **tracer bullet** path through the layers, and each review a **finding map** of where its findings land. `skills/write-spec/references/DIAGRAMS.md` defines them, and the brain page draws them. You can stop between any two stages, or join partway through. For example, `/write-tickets` works on the current conversation without a spec, and `review-changes` works on any branch.
+Each stage writes files the next one reads, and each ends by telling you the next command to run. The files carry Mermaid diagrams so you can take them in at a glance: the spec has the user's **journey** and a **module map**, grouped by repository when it spans several, each milestone its slice of that map, each ticket its **tracer bullet** path through the layers, and each review a **finding map** of where its findings land. `skills/to-spec/references/DIAGRAMS.md` defines them, and the brain page draws them. You can stop between any two stages, or join partway through. For example, `/to-spec <spec-id>` cuts the tickets of a spec that has none yet, and `review-changes` works on any branch.
 
 ### 1. `/brainstorm [topic]`
 
 The agent interviews you, one round of questions at a time, until you share an understanding of the work. The decisions form a **design tree** with two phases:
 
 - **What** comes first: the problem, scope, behaviour, constraints and what success looks like.
-- **How** comes second: the approach, architecture, data and design patterns (via `design-patterns`).
+- **How** comes second: the approach, architecture, data and design patterns (via `codebase-patterns`).
 
 Each round asks every question that can be answered *now*, with options and a recommended answer, so replying `ok` accepts all the recommendations. When a question depends on a fact about the codebase, the agent looks it up instead of asking you. It reads the brain's notes on every repository the topic touches first, and each contract the design would change becomes a question: do its consumers change too, or does the interface stay compatible? Each phase ends with a summary for you to confirm.
 
 `/brainstorm --docs` runs the same interview together with `model-domain`. Terms are challenged against each repository's `GLOSSARY.md` and written down as they settle, and decisions that are hard to reverse are offered as ADRs in `docs/adr/`.
 
-### 2. `/write-spec`
+### 2. `/to-spec [spec-id]`
 
-Turns the conversation into `.brain/specs/NNN-<slug>/spec.md` in the brain. Its **Repos** line names the repositories it changes, and specs are numbered in one sequence across all of them. The spec contains only what the conversation settled. Each question left open comes with a recommended answer, for you to settle now or record as open. Before writing, the agent proposes two things for you to confirm:
-
-- the **seams** where tests will prove the feature works, as few as possible
-- the **design patterns**, if the brainstorm never weighed them
-
-It also asks for the spec's commit key: one key, or one per repository when their patterns differ.
+Turns the conversation into a spec and its tickets, in `.brain/specs/NNN-<slug>/` in the brain, and asks you to approve them once, together. The spec's **Repos** line names the repositories it changes, and specs are numbered in one sequence across all of them. Each repository in **Repos** must be linked, since the agent reads its code to cut the tickets; a repository the work only reads, such as a consumer whose interface stays compatible, is planned from its notes. The spec contains only what the conversation settled. Each question left open comes with a recommended answer, for you to settle now or record as open; a question a ticket builds on is settled before anything is written.
 
 When another **in-flight** spec (one not landed yet) changes the same modules, or a contract the new work's repositories share, the new spec **depends on** it: it is designed against that spec's planned state, lists what it assumes under **Relies On**, and `/build` waits until the dependency lands and those assumptions still hold. In-flight checks see every spec in the brain, whatever repository it changes. A spec that will never be built carries an `**Abandoned:** <reason>` line: it stops counting as in-flight, `/build` refuses it, and the brain page greys it out.
 
-### 3. `/write-tickets [spec-id]`
-
-Breaks the spec into ordered **milestones**, and each milestone into **tickets**:
+The agent then breaks the work into ordered **milestones**, and each milestone into **tickets**:
 
 - A milestone is an increment that leaves the code working and tested, with a check the builder can run. It builds in **one repository**, since it is built, checked and squashed inside one git history. A spec's milestones sit in one **track** per repository, the folder `milestones/<repo>/`: each track numbers its milestones and tickets from `001`, and builds them in that order. A ticket names one it builds on in its own track by number, and one in another track as `<repo>/NNN`.
 - A ticket is a **tracer bullet**: a thin vertical slice through every layer it needs, verifiable at a confirmed seam, and small enough for one agent with a fresh context. Prefactoring tickets come first. Wide mechanical refactors follow `WIDE-REFACTOR.md` so each batch stays green.
 - A **contract change** between repositories follows `CONTRACT-CHANGE.md`: the producer adds the new shape beside the old one, each consumer moves over in its own milestone, then the producer removes the old shape. Every step leaves every repository working, since repositories deploy on their own schedules. Each consumer's move builds beside the producer's, against the shape the spec pins, and a **Lands after** line holds the order they land in; before the move squashes, the build checks its fakes against the producer's code.
 
-You review the breakdown (boundaries, granularity, dependencies) until you approve it. Then it writes:
+Before it writes anything, the agent shows you, in one message:
+
+- **the decisions**: the repositories, the **seams** where tests will prove the feature works (as few as possible), the **design patterns** if the brainstorm never weighed them, the dependencies, each changed contract's shape, the open questions, and the spec's commit key (one key, or one per repository when their patterns differ);
+- **the breakdown**: each track's milestones and tickets, how the tracks wait on each other, and which tickets cover each user story.
+
+Change what you want: the agent redoes the work from the first step your change touches, and shows you both again. Once you approve, it writes:
 
 ```
 .brain/specs/NNN-<slug>/
@@ -105,7 +102,7 @@ You review the breakdown (boundaries, granularity, dependencies) until you appro
             └── review.md           ← written by review-changes: the findings, and the arbiter's answers to escalations
 ```
 
-### 4. `/build [spec-id]`
+### 3. `/build [spec-id]`
 
 A **spec id** is the spec folder's number (`3` or `s03`), name or path. `/build s03` builds the spec's next **frontier**: each repository's next milestone that is ready. Run it again, after `/clear`, for the next frontier, until the spec has landed. Each call ends by naming the next frontier, so a long spec never outgrows one session's context, and a call cut off partway, by a usage limit or a closed session, resumes where it stopped.
 
@@ -120,7 +117,7 @@ Each track works on one milestone and one ticket at a time, and the tracks run s
 
 A failure stops only its own track; the others go on, and the call reports every stopped track once its frontier is done, with what you can do about each (change the ticket and rerun, build it by hand and tell `/build <spec-id> — <ticket> done at <SHA>`, or amend the spec), then names the next frontier.
 
-A track lands, without asking, once it has no open milestone left, and only its **landable** milestones: squashed, after its earlier ones, and after every milestone their **Builds after** or **Lands after** names. To land a track, it rebases that repository's spec branch onto its base, runs the full suite (fixing it, in up to two tries, when the base's new commits broke it), and fast-forwards the base, then records **Landed** on each milestone that landed and the landing itself on the spec's **Landings** line, the order `/open-pr` merges in. Once every milestone has landed, the spec gets its **Landed** line, one entry per repository, and the tickets' gotchas and the arbiter's reasons are offered as notes. Everything stays local: nothing is pushed and no PR is opened, so run `/open-pr <spec-id>` when you want the PRs. Because progress lives in the ticket files, the **Phase** and **Landed** lines and `review.md`, a build that stops picks up where it left off.
+A track lands, without asking, once it has no open milestone left, and only its **landable** milestones: squashed, after its earlier ones, and after every milestone their **Builds after** or **Lands after** names. To land a track, it rebases that repository's spec branch onto its base, runs the full suite (fixing it, in up to two tries, when the base's new commits broke it), and fast-forwards the base, then records **Landed** on each milestone that landed and the landing itself on the spec's **Landings** line, the order `/pr` merges in. Once every milestone has landed, the spec gets its **Landed** line, one entry per repository, and the tickets' gotchas and the arbiter's reasons are offered as notes. Everything stays local: nothing is pushed and no PR is opened, so run `/pr <spec-id>` when you want the PRs. Because progress lives in the ticket files, the **Phase** and **Landed** lines and `review.md`, a build that stops picks up where it left off.
 
 #### Branches and landing
 
@@ -130,9 +127,9 @@ Every pipeline branch starts with `sdd/`, so `git branch --list 'sdd/*'` finds t
 
 #### Release branches
 
-When a spec's base is first defined in a repository that has `rlse/vX.Y.Z` branches, `/build` asks whether to start from the default branch or from the most recent release branch (the highest version, local or on `origin` as you last fetched it). From a release branch it also suggests the next version (patch, minor or major, one of them recommended from the spec) or keeping the branch as it is. You can answer up front, as in `/build s03 — main` or `/build s03 — rlse, minor`. A repository without release branches keeps its default, without a question. Whatever you pick must hold what the spec's dependencies landed. A release branch that is behind `origin` is fast-forwarded first. When you accept a version, `/build` creates that branch (`rlse/v1.2.3` → `rlse/v1.3.0`, or takes it when it already exists), raises the version in the files that declare it (`package.json`, `pom.xml` and the like, with their modules and lockfile entries), commits that on the new branch, and builds and lands the spec there. The new branch stays local. When you ask `/open-pr` to open the PR, it shows you what creating that branch on the remote would push and asks first, so the PR holds only the spec's commits.
+When a spec's base is first defined in a repository that has `rlse/vX.Y.Z` branches, `/build` asks whether to start from the default branch or from the most recent release branch (the highest version, local or on `origin` as you last fetched it). From a release branch it also suggests the next version (patch, minor or major, one of them recommended from the spec) or keeping the branch as it is. You can answer up front, as in `/build s03 — main` or `/build s03 — rlse, minor`. A repository without release branches keeps its default, without a question. Whatever you pick must hold what the spec's dependencies landed. A release branch that is behind `origin` is fast-forwarded first. When you accept a version, `/build` creates that branch (`rlse/v1.2.3` → `rlse/v1.3.0`, or takes it when it already exists), raises the version in the files that declare it (`package.json`, `pom.xml` and the like, with their modules and lockfile entries), commits that on the new branch, and builds and lands the spec there. The new branch stays local. When you ask `/pr` to open the PR, it shows you what creating that branch on the remote would push and asks first, so the PR holds only the spec's commits.
 
-A spec that lands on a release branch is on that release only, so at the hand-over `/build` offers to port it to the default branch, and `/open-pr` opens that port's PR.
+A spec that lands on a release branch is on that release only, so at the hand-over `/build` offers to port it to the default branch, and `/pr` opens that port's PR.
 
 #### One build per repository
 
@@ -140,15 +137,15 @@ A repository has one working tree, so a `/build` claims each repository it chang
 
 #### Changing or stopping a spec
 
-- `/write-tickets <spec-id> --amend` changes a spec that is already ticketed or building. Work already built stays as it is: every squashed or closing milestone, and every ticket past `todo`. The change goes into the open tickets and milestones, and into new ones numbered after the highest.
+- `/to-spec <spec-id> --amend` changes a spec that is already ticketed or building, and you approve the spec's changes and the tickets' changes together. Work already built stays as it is: every squashed or closing milestone, and every ticket past `todo`. The change goes into the open tickets and milestones, and into new ones numbered after the highest.
 - `/build <spec-id> --abandon <reason>` stops a spec for good. It writes the **Abandoned** line, deletes the spec's branches, and lists the milestones that already landed, whose work stays on the base.
 
-### 5. After the PRs
+### 4. After the PRs
 
-`build` lands on your local base only. Once `/open-pr <spec-id>` has opened the PRs:
+`build` lands on your local base only. Once `/pr <spec-id>` has opened the PRs:
 
-- `/open-pr <spec-id> --comments` gathers the review comments on the open PRs. You mark each one fix, reply or skip. A fixer commits the fixes on the PR's branch, and once you agree, the PR gets the push and one reply.
-- `/open-pr <spec-id> --merged` records that the PRs merged. It brings each local base level with `origin`, and after a squash or rebase merge it drops the local copies of the squashes once you agree. Then it writes the spec's **Merged** line. A spec that depends on this one builds only once its **Merged** line names every repository that has a remote. `/brain-status` lists the landed specs still waiting for their merge.
+- `/pr <spec-id> --comments` gathers the review comments on the open PRs. You mark each one fix, reply or skip. A fixer commits the fixes on the PR's branch, and once you agree, the PR gets the push and one reply.
+- `/pr <spec-id> --merged` records that the PRs merged. It brings each local base level with `origin`, and after a squash or rebase merge it drops the local copies of the squashes once you agree. Then it writes the spec's **Merged** line. A spec that depends on this one builds only once its **Merged** line names every repository that has a remote. `/brain-status` lists the landed specs still waiting for their merge.
 
 ## The workshop pane
 
@@ -198,7 +195,7 @@ Each action on the brain is its own skill, so `/brain-` lists them all. Only you
 
 Each note holds one fact: frontmatter with `name`, a one-line `description`, a `type` (`feature`, `concept`, `decision`, `how-to`, `contract`) and a `layer` (`business` for what the product does and why, `application` for how the system is built), then the fact, linked to related notes with `[[name]]`. A note is **authored**, holding what the code cannot tell you (a reason, a trap, a contract), or **explored**, holding what the code does, for teammates who never open it. Explored notes carry the commit they were read at, so `/brain-ask` and `/brain-status` can say when they fall behind. Teammates who don't code need to clone only the brain. Recall runs `skills/brain/scripts/recall.mjs`, which filters the notes by repository and layer and ranks them against the work, so a skill reads a short list instead of every note. Obsidian can open the brain as a vault.
 
-The pipeline uses the brain throughout. Every skill that reads the glossary and ADRs also reads the brain's notes on the repositories it works in. A `contract` note records which repositories consume an interface: a change to it becomes a question in `brainstorm`, a confirmed item in `write-spec`, an overlap in the in-flight check, an **escalate** flag in `review-changes`, and a one-way door in `open-pr`, with those repositories in its blast radius. Knowledge flows back as proposals you pick from: `diagnose` offers the root cause as a gotcha, landing a spec offers the tickets' gotchas and the arbiter's reasons, `/brain-explore` offers undocumented dependencies on other repositories as contracts, `research` offers its verified answer, and `/brain-ask` offers whatever the notes lacked.
+The pipeline uses the brain throughout. Every skill that reads the glossary and ADRs also reads the brain's notes on the repositories it works in. A `contract` note records which repositories consume an interface: a change to it becomes a question in `brainstorm`, a confirmed item in `to-spec`, an overlap in the in-flight check, an **escalate** flag in `review-changes`, and a one-way door in `pr`, with those repositories in its blast radius. Knowledge flows back as proposals you pick from: `diagnose` offers the root cause as a gotcha, landing a spec offers the tickets' gotchas and the arbiter's reasons, `/brain-explore` offers undocumented dependencies on other repositories as contracts, `research` offers its verified answer, and `/brain-ask` offers whatever the notes lacked.
 
 ## Skills used along the way
 
@@ -207,19 +204,38 @@ The pipeline uses the brain throughout. Every skill that reads the glossary and 
 | `tdd` | Red then green, one vertical slice at a time, with tests only at confirmed seams. Runs the suites the repository's card names. |
 | `commit` | `<KEY>: <Present-tense title>` plus one to three bullets. Reads the key from the spec, or the repository's card. |
 | `review-changes` | Reviews a diff in separate sub-agents. **Standards** checks repo docs, glossary, ADRs and the smell baseline. **Spec** checks for missing requirements, scope creep and requirements built wrong. **Consumers**, when the diff changes a contract, sends a scout into each linked consumer repository and escalates every call site the change breaks. A whole spec gets one Standards reviewer per repository and one Spec reviewer across them all. Saves the report as `review.md` in the milestone's folder, or the spec's when it reviews the whole spec. |
-| `open-pr` | Writes a PR's title and body: a visual **Summary**, before-and-after **Evidence** checked against the spec's claims, and a **Merge Danger** call (one-way or two-way door, blast radius from the contract notes and a scout per consumer). A spec across repositories gets one PR per landing, cross-linked under **Merge Order** in the order they must merge and deploy. It opens or updates the PRs only when you ask. Then `--comments` answers the PRs' review comments and `--merged` records their merge. |
+| `pr` | Writes a PR's title and body: a visual **Summary**, before-and-after **Evidence** checked against the spec's claims, and a **Merge Danger** call (one-way or two-way door, blast radius from the contract notes and a scout per consumer). A spec across repositories gets one PR per landing, cross-linked under **Merge Order** in the order they must merge and deploy. It opens or updates the PRs only when you ask. Then `--comments` answers the PRs' review comments and `--merged` records their merge. |
 | `model-domain` | Maintains each repository's `GLOSSARY.md` and ADRs, including multi-context repos with `GLOSSARY-MAP.md`. |
-| `design-patterns` | A catalogue of patterns and when to choose each one. Each choice is recorded as Pattern, Where and Why. |
-| `project-structure` | One hexagonal layout for every language: `domain/` (entities, value objects, ports), `application/` (use cases, services, DTOs), `infrastructure/` (driving, driven, config). Covers role-suffixed names for TypeScript, Python and Java, and frontend, backend and full-stack apps. The repo's `docs/STRUCTURE.md` overrides it. |
+| `codebase-patterns` | A catalogue of patterns and when to choose each one. Each choice is recorded as Pattern, Where and Why. |
+| `codebase-structure` | One hexagonal layout for every language: `domain/` (entities, value objects, ports), `application/` (use cases, services, DTOs), `infrastructure/` (driving, driven, config). Covers role-suffixed names for TypeScript, Python and Java, and frontend, backend and full-stack apps. The repo's `docs/STRUCTURE.md` overrides it. |
 | `codebase-design` | Vocabulary for deep modules: module, interface, seam, adapter, depth. |
-| `agent-writing` | How to write skills, `CLAUDE.md` and `AGENTS.md`. Used when editing this repo. |
+| `write-for-agents` | How to write skills, `CLAUDE.md` and `AGENTS.md`. Used when editing this repo. |
 | `diagnose` | Diagnoses a hard bug or performance regression. It first builds a tight loop that goes red on the bug, then minimises the repro, ranks falsifiable hypotheses, and instruments one variable at a time. It fixes with a regression test at a correct seam, or records that no such seam exists. |
 | `brain` | The brain's format and the files the other skills share, with a map of the `brain-*` skills. On its own, the agent recalls a repository's notes (`brain-recall`) before work, and drafts a note (`brain-remember`) when it learns something the repository doesn't record, for `/brain-sync` to consolidate. |
 | `research` | Researches a question against primary sources in a background sub-agent. Saves the cited findings to the brain's `.brain/research/<slug>.md`. |
 | `prototype` | Builds a throwaway prototype that answers one design question: a shareable HTML demo for logic, or switchable variants for UI, each drafted in parallel by its own designer sub-agent. Keeps a UI prototype on a `prototype/<slug>` branch and a logic one in the brain's `.brain/prototypes/`, and records the verdict in the spec and as a brain decision. |
-| `refactor` | Scans hot spots for deepening and smell refactors, shows them as an HTML report saved to the brain's `.brain/refactors/<slug>/`, and brainstorms the one you pick. A contained refactor goes straight to `/write-tickets` and `/build`; a larger one starts at `/write-spec`. |
+| `refactor` | Scans hot spots for deepening and smell refactors, shows them as an HTML report saved to the brain's `.brain/refactors/<slug>/`, and brainstorms the one you pick. Either size goes on to `/to-spec`, then `/build`; a contained one gets a short spec of one ticket. |
 
-The pipeline skills (`write-spec`, `write-tickets`, `build`), `refactor` and `open-pr` only run when you type their command. The other actions can also be invoked by the agent when it needs them. The skills other skills run as a step (`tdd`, `review-changes`, `model-domain`) and the reference skills (`codebase-design`, `design-patterns`, `project-structure`, `agent-writing`) stay out of the slash menu: the agent and other skills load them, and you ask for one in words ("review this branch", "build this test-first").
+The pipeline skills (`to-spec`, `build`), `refactor`, `pr`, `/brain-setup`, `/brain-explore` and `/brain-sync` only run when you type their command. The other actions can also be invoked by the agent when it needs them. The skills other skills run as a step (`tdd`, `review-changes`, `model-domain`) and the reference skills (`brain`, `codebase-design`, `codebase-patterns`, `codebase-structure`, `write-for-agents`) stay out of the slash menu: the agent and other skills load them, and you ask for one in words ("review this branch", "build this test-first").
+
+## Moving from 2.x
+
+3.0 joins, splits and renames commands. Specs, notes and branches are unchanged.
+
+| 2.x | 3.0 |
+|---|---|
+| `/write-spec`, then `/write-tickets` | `/to-spec`: one command writes the spec and its tickets, and you approve both together, once |
+| `/write-tickets <spec-id> --amend` | `/to-spec <spec-id> --amend` |
+| `/open-pr` | `/pr` |
+| `/brain setup`, `/brain link`, `/brain explore`, `/brain status`, `/brain ask`, `/brain view`, `/brain recall`, `/brain remember`, `/brain sync` | `/brain-setup`, `/brain-link`, `/brain-explore`, `/brain-status`, `/brain-ask`, `/brain-view`, `/brain-recall`, `/brain-remember`, `/brain-sync` |
+| `/onboard` | removed: `/brain-explore` still drafts the contracts no note records |
+| `agent-writing`, `design-patterns`, `project-structure` | `write-for-agents`, `codebase-patterns`, `codebase-structure` |
+
+- `/to-spec` in 1.x wrote only the spec. In 3.0 it also writes the tickets.
+- Every repository a spec changes must be linked before `/to-spec` plans it. Run `/brain-link` first.
+- A spec `/write-spec` wrote, with no tickets yet, gets them from `/to-spec <spec-id>`.
+- The `CLAUDE.md` line `/brain setup` wrote in your brain still works. A brain set up from now on names `brain-recall` there instead.
+- `.brain/tours/` holds tours that nothing reads any more. Delete it when you like.
 
 ## Moving from 1.x
 
