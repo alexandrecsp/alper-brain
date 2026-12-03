@@ -241,11 +241,9 @@ const App = (function () {
     if (key) return md.slice(0, key.index + key[0].length) + '\n\n' + line + md.slice(key.index + key[0].length);
     const h = /^# .*$/m.exec(md); return h ? md.slice(0, h.index + h[0].length) + '\n\n' + line + md.slice(h.index + h[0].length) : line + '\n\n' + md;
   };
-  // A draft lands in notes/authored/ with its repos line; a legacy brain puts a one-repository note in repos/<slug>/ instead.
-  const draftNote = ({ name, type, layer, description, repos, body }, layout) => {
-    const own = layout === 'legacy' && repos.length === 1;
-    const target = layout === 'notes' ? `notes/authored/${name}.md` : own ? `repos/${repos[0]}/${name}.md` : `shared/${name}.md`;
-    return `---\nname: ${name}\ndescription: ${description}\ntype: ${type}\nlayer: ${layer}\n${own ? '' : `repos: [${repos.join(', ')}]\n`}target: ${target}\naction: record\n---\n\n${body.trim()}\n`;
+  // A draft lands in notes/authored/ with its repos line.
+  const draftNote = ({ name, type, layer, description, repos, body }) => {
+    return `---\nname: ${name}\ndescription: ${description}\ntype: ${type}\nlayer: ${layer}\nrepos: [${repos.join(', ')}]\ntarget: notes/authored/${name}.md\naction: record\n---\n\n${body.trim()}\n`;
   };
   async function save(path, change, done) {
     try { await S.io.edit(path, change); toast(done); } catch (e) { toast('Not saved: ' + (e.message || e)); }
@@ -310,7 +308,7 @@ const App = (function () {
       const unknown = d.repos.find((r) => !S.D.repos.some((x) => x.slug === r));
       if (unknown) return toast(`${unknown} is not a registered repository`);
       if (d.type === 'contract' && d.repos.length < 2) return toast('A contract names at least two repos: its producer and a consumer');
-      return save(`.brain/drafts/${d.name}.md`, (old) => { if (old != null) throw new Error('a draft of that name already exists'); return draftNote(d, S.D.layout); }, `Drafted ${d.name}: /brain-sync shares it`);
+      return save(`.brain/drafts/${d.name}.md`, (old) => { if (old != null) throw new Error('a draft of that name already exists'); return draftNote(d); }, `Drafted ${d.name}: /brain-sync shares it`);
     }
   }
 
@@ -1320,22 +1318,35 @@ async function walk(dir, prefix, out) {
 const sub = async (dir, ...names) => { for (const n of names) dir = await dir.getDirectoryHandle(n); return dir; };
 const text = async (dir, name) => (await (await dir.getFileHandle(name)).getFile()).text();
 
-// Re-reads one brain and sets its status: 'ok', 'denied' (read permission not granted) or 'missing' (no BRAIN.md at its
-// root). Its files are the specs under .brain/specs, the notes and cards under notes/ (or the legacy repos/ and shared/), this machine's drafts
-// under .brain/drafts, and timeline.json and .brain/links.json. Returns whether its status or files changed.
+// The brain layout this page reads: skills/brain/scripts/migrate/layout.mjs's LAYOUT, which a test keeps equal.
+const LAYOUT = 1;
+// A brain's layout as layout.mjs's layoutOf reads it: BRAIN.md's layout line, or 0 while this machine's part is behind
+// (a .sdd/ folder, or a draft bound for a path under repos/ or shared/).
+const layoutOf = (brainMd, sdd, files) => {
+  const oldDraft = [...files].some(([p, t]) => p.startsWith('.brain/drafts/') && /^(repos|shared)\//.test(front(t).fm.target || ''));
+  return sdd || oldDraft ? 0 : Number(/^layout:\s*(\d+)\s*$/m.exec(/^---\r?\n([\s\S]*?)\r?\n---/.exec(brainMd)?.[1] ?? '')?.[1] ?? 0);
+};
+
+// Re-reads one brain and sets its status: 'ok', 'denied' (read permission not granted), 'missing' (no BRAIN.md at its
+// root) or 'behind' (its layout is not LAYOUT). Its files are the specs under .brain/specs, the notes and cards under
+// notes/, this machine's drafts under .brain/drafts, and timeline.json and .brain/links.json. Returns whether its
+// status or files changed.
 async function readBrain(b) {
   const before = b.status;
   const files = new Map();
   try {
     if ((await b.handle.queryPermission({ mode: 'read' })) !== 'granted') b.status = 'denied';
     else {
-      await b.handle.getFileHandle('BRAIN.md');
+      const brainMd = await text(b.handle, 'BRAIN.md');
+      let sdd = false;
+      try { await sub(b.handle, '.sdd'); sdd = true; } catch {}
       try { await walk(await sub(b.handle, '.brain', 'specs'), '.brain/specs/', files); } catch {}
-      for (const top of ['notes', 'repos', 'shared']) { try { await walk(await sub(b.handle, top), top + '/', files); } catch {} }
+      try { await walk(await sub(b.handle, 'notes'), 'notes/', files); } catch {}
       try { await walk(await sub(b.handle, '.brain', 'drafts'), '.brain/drafts/', files); } catch {}
       try { files.set('timeline.json', await text(b.handle, 'timeline.json')); } catch {}
       try { files.set('.brain/links.json', await text(await sub(b.handle, '.brain'), 'links.json')); } catch {}
-      b.status = 'ok';
+      b.layout = layoutOf(brainMd, sdd, files);
+      b.status = b.layout === LAYOUT ? 'ok' : 'behind';
     }
   } catch { b.status = 'missing'; }
   if (b.status !== 'ok') return b.status !== before;
@@ -1371,26 +1382,19 @@ const ticketsStatus = (ts) => (!ts.length ? 'draft' : ts.every((t) => t.status =
 const WIKI = /\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g;
 
 // Where a path sits, as notes.mjs's placeOf reads it: an authored note, an explored note or a card, with the repository
-// its folder names, in the notes/ layout or the legacy repos/ and shared/ one.
+// its folder names.
 function placeOf(path) {
   const p = path.split('/');
-  if (p[0] === 'notes') {
-    if (p[1] === 'authored' && p.length === 3) return { kind: 'authored', slug: null, layout: 'notes' };
-    if (p[1] === 'repos' && p.length === 4 && p[3] === 'REPO.md') return { kind: 'card', slug: p[2], layout: 'notes' };
-    if (p[1] === 'repos' && p.length === 5 && p[3] === 'explored') return { kind: 'explored', slug: p[2], layout: 'notes' };
-    return null;
-  }
-  if (p[0] === 'shared' && p.length === 2) return { kind: 'authored', slug: null, layout: 'legacy' };
-  if (p[0] === 'repos' && p.length === 3) return { kind: p[2] === 'REPO.md' ? 'card' : 'authored', slug: p[1], layout: 'legacy' };
-  if (p[0] === 'repos' && p.length === 4 && p[2] === 'explored') return { kind: 'explored', slug: p[1], layout: 'legacy' };
+  if (p[0] !== 'notes') return null;
+  if (p[1] === 'authored' && p.length === 3) return { kind: 'authored', slug: null };
+  if (p[1] === 'repos' && p.length === 4 && p[3] === 'REPO.md') return { kind: 'card', slug: p[2] };
+  if (p[1] === 'repos' && p.length === 5 && p[3] === 'explored') return { kind: 'explored', slug: p[2] };
   return null;
 }
 
 function toData(name, files) {
   const read = (p) => files.get(p);
-  // a brain that holds notes/ reads only it, as notes.mjs's loadBrain does
-  const layout = [...files.keys()].some((p) => p.startsWith('notes/')) ? 'notes' : 'legacy';
-  const paths = [...files.keys()].filter((p) => { const at = placeOf(p); return !at || at.layout === layout; });
+  const paths = [...files.keys()];
   // repositories: one per card
   let links = {};
   try { links = JSON.parse(read('.brain/links.json') || '{}'); } catch {}
@@ -1428,8 +1432,7 @@ function toData(name, files) {
   let timeline = { commits: [] };
   try { const t = JSON.parse(read('timeline.json') || '{}'); if (Array.isArray(t.commits)) timeline = { commits: t.commits.map((c) => ({ ...c, changes: Array.isArray(c.changes) ? c.changes : [] })) }; } catch {}
 
-  // specs: .brain/specs/<spec>/spec.md, and its milestones in one track per repository (milestones/<slug>/NNN-*/), or,
-  // ticketed before tracks, straight under milestones/ with a Repo line each (the flat layout)
+  // specs: .brain/specs/<spec>/spec.md, and its milestones in one track per repository (milestones/<slug>/NNN-*/)
   const byDir = new Map();
   for (const p of paths.filter((p) => p.startsWith('.brain/specs/'))) {
     const parts = p.slice('.brain/specs/'.length).split('/');
@@ -1450,15 +1453,14 @@ function toData(name, files) {
     const ms = new Map();
     for (const parts of byDir.get(dir)) {
       if (parts[1] !== 'milestones') continue;
-      const flat = parts.length === 4 && numOf(parts[2]), tracked = parts.length === 5 && !numOf(parts[2]) && numOf(parts[3]);
-      if (!flat && !tracked) continue;
-      const mdir = flat ? parts[2] : parts[3], file = parts.at(-1), key = flat ? mdir : `${parts[2]}/${mdir}`;
-      if (!ms.has(key)) ms.set(key, { track: flat ? null : parts[2], mdir, base: `.brain/specs/${dir}/milestones/${key}`, tickets: [] });
+      if (!(parts.length === 5 && !numOf(parts[2]) && numOf(parts[3]))) continue;
+      const mdir = parts[3], file = parts.at(-1), key = `${parts[2]}/${mdir}`;
+      if (!ms.has(key)) ms.set(key, { track: parts[2], mdir, base: `.brain/specs/${dir}/milestones/${key}`, tickets: [] });
       if (numOf(file)) ms.get(key).tickets.push(file);
     }
-    for (const mm of [...ms.values()].sort((a, b) => (a.track || '').localeCompare(b.track || '') || a.mdir.localeCompare(b.mdir))) {
+    for (const mm of [...ms.values()].sort((a, b) => a.track.localeCompare(b.track) || a.mdir.localeCompare(b.mdir))) {
       const mt = read(`${mm.base}/milestone.md`) || '', review = read(`${mm.base}/review.md`) ?? null;
-      const track = mm.track || (field(mt, 'Repo') || '').replace(/`/g, '').trim() || 'unassigned';
+      const track = mm.track;
       const after = field(mt, 'Lands after') || '', builds = field(mt, 'Builds after') || '';
       const msIds = (v) => (/^none/i.test(v) ? [] : (v.match(/[\w.-]+\/\d+/g) || []).map((d) => d.replace(/\/(\d+)$/, (_, n) => '/' + n.padStart(3, '0'))));
       const m = {
@@ -1527,7 +1529,7 @@ function toData(name, files) {
     }
     if (s.status === 'ready' && s.milestones.some((m) => m.status === 'frontier')) s.status = 'frontier';
   }
-  return { name, layout, repos, notes: [...notes.values()], ghosts, timeline, specs };
+  return { name, repos, notes: [...notes.values()], ghosts, timeline, specs };
 }
 
 // ---------- the brain list ----------
@@ -1536,8 +1538,9 @@ function toData(name, files) {
 const TONE = { attention: ['Needs you', 'var(--s-attention)'], active: ['In progress', 'var(--s-active)'], ready: ['Ready to build', 'var(--s-ready)'], quiet: ['', 'var(--line-2)'] };
 const STATUS_VAR = { done: '--s-done', doing: '--s-active', blocked: '--s-blocked', todo: '--s-todo' };
 const GONE = {
-  denied: { label: 'Needs permission', text: 'The browser needs your permission to read this folder again.' },
-  missing: { label: 'Missing', text: 'Its <code>BRAIN.md</code> is gone: the folder was moved, renamed or deleted.' },
+  denied: { label: 'Needs permission', text: () => 'The browser needs your permission to read this folder again.' },
+  missing: { label: 'Missing', text: () => 'Its <code>BRAIN.md</code> is gone: the folder was moved, renamed or deleted.' },
+  behind: { label: 'Old layout', text: (b) => `This brain's layout is ${b.layout}, this page's is ${LAYOUT}: ${b.layout < LAYOUT ? 'run <code>/brain-migrate</code> in Claude Code, launched in the brain' : 'update the plugin'}.` },
 };
 const plural = (n, w, ws = w + 's') => `${n} ${n === 1 ? w : ws}`;
 const inFlight = (s) => !s.landed && !s.abandoned;
@@ -1556,7 +1559,7 @@ function brainCard(b) {
     const g = GONE[b.status];
     return `<article class="flex flex-col border border-dashed p-5" style="border-color:var(--line-2)">
       <div class="flex items-center gap-2"><h2 class="muted min-w-0 flex-1 truncate text-[18px]">${esc(b.name)}</h2><span class="chip" style="background:var(--panel-2)">${g.label}</span>${remove}</div>
-      <p class="muted mt-2 text-[12.5px]">${g.text}</p>
+      <p class="muted mt-2 text-[12.5px]">${g.text(b)}</p>
       ${b.status === 'denied' ? `<button data-reconnect="${b.id}" class="btn mt-4 self-start text-[12px]">Reconnect</button>` : ''}
     </article>`;
   }
@@ -1609,7 +1612,7 @@ function showBrain() {
     $('view').classList.add('hidden');
     $('home').classList.remove('hidden');
     $('homeMain').innerHTML = `<div class="mx-auto max-w-md space-y-4 py-24 text-center"><h1 class="text-[22px]">${esc(b.name)}</h1>
-      <p class="muted text-[13px]">${GONE[b.status].text}</p>
+      <p class="muted text-[13px]">${GONE[b.status].text(b)}</p>
       <div class="flex justify-center gap-2">${b.status === 'denied' ? '<button id="reconnect" class="btn text-[12px]">Reconnect</button>' : ''}<button id="back" class="btn text-[12px]">All brains</button></div></div>`;
     if ($('reconnect')) $('reconnect').onclick = () => reconnect(b);
     $('back').onclick = () => goBrain(null);

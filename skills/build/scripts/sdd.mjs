@@ -53,6 +53,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { layoutProblem } from '../../brain/scripts/migrate/layout.mjs'
 
 export const DEFAULT_CAP = 5
 /** This plugin's root: sdd.mjs sits in skills/build/scripts/. */
@@ -183,7 +184,7 @@ const readMilestone = (dir, track) => {
     n: basename(dir).slice(0, 3),
     folder: basename(dir),
     dir,
-    track: track ?? orNull(field(md, 'Repo')),
+    track,
     title: heading(md).replace(/^Milestone\s+\d+:\s*/, ''),
     phase: field(md, 'Phase') ?? 'none',
     squash: orNull(field(md, 'Squash')),
@@ -195,20 +196,16 @@ const readMilestone = (dir, track) => {
   }
 }
 
-/** Every milestone of a spec folder, in tracks: [{ slug, milestones }], with the layout it was read in. */
+/** Every milestone of a spec folder, in tracks: { tracks: [{ slug, milestones }] }. */
 export const readTracks = (specDir) => {
   const root = join(specDir, 'milestones')
-  const flat = dirs(root).filter(numbered)
-  if (flat.length) {
-    const ms = flat.map((n) => readMilestone(join(root, n), null))
-    const slugs = [...new Set(ms.map((m) => m.track ?? '?'))]
-    return { layout: 'flat', tracks: slugs.map((slug) => ({ slug, milestones: ms.filter((m) => (m.track ?? '?') === slug) })) }
-  }
-  const tracks = dirs(root).filter((n) => !numbered(n)).map((slug) => ({
+  const outside = dirs(root).filter(numbered)
+  if (outside.length) throw new Error(`${slash(root)} holds ${outside.join(', ')} outside a track: each milestone sits in milestones/<repo-slug>/`)
+  const tracks = dirs(root).map((slug) => ({
     slug,
     milestones: dirs(join(root, slug)).filter(numbered).map((n) => readMilestone(join(root, slug, n), slug)),
   }))
-  return { layout: 'tracks', tracks }
+  return { tracks }
 }
 
 const readSpecLines = (specDir) => {
@@ -317,17 +314,14 @@ const isAncestor = (root, sha, base) =>
  * Derives each milestone's state, resume step, readiness and landability, and each track's next milestone, by
  * build's **Tracks** and **Phase** and LAND.md's opening paragraph. Pure: `repo(slug)` gives a track's git state.
  */
-export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) }) => {
+export const derive = ({ tracks, repos, repo = () => ({ git: false }) }) => {
   const order = [...repos, ...tracks.map((t) => t.slug).filter((s) => !repos.includes(s)).sort()]
   const bySlug = new Map(tracks.map((t) => [t.slug, t]))
   const problems = []
 
-  // Ticket lookup: a bare NNN names a ticket of its own track (of the whole spec in the flat layout).
+  // Ticket lookup: a ticket's Depends on names tickets of its own track, by number.
   const allTickets = tracks.flatMap((t) => t.milestones.flatMap((m) => m.tickets.map((k) => ({ ...k, track: t.slug, milestone: m }))))
-  const findTicket = (fromTrack, id) =>
-    layout === 'flat' && id.track === null
-      ? allTickets.filter((k) => k.n === id.n)
-      : allTickets.filter((k) => k.track === (id.track ?? fromTrack) && k.n === id.n)
+  const findTicket = (track, id) => allTickets.filter((k) => k.track === track && k.n === id.n)
   const findMilestone = (id) => bySlug.get(id.track)?.milestones.find((m) => m.n === id.n)
   const msId = (track, m) => `${track}/${m.n}`
 
@@ -340,10 +334,7 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
     }
   }
 
-  // Ready: every earlier milestone of its track squashed, and every milestone its Builds after names. A ticket's
-  // Depends on naming another track's ticket predates Builds after: it holds its milestone the same way, and
-  // `migrate` lists the Builds after it stands for, by MIGRATE.md's **Builds after**.
-  const migrate = []
+  // Ready: every earlier milestone of its track squashed, and every milestone its Builds after names.
   for (const t of tracks) {
     t.milestones.forEach((m, i) => {
       m.after = []
@@ -354,22 +345,17 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
         if (!dep) { problems.push(`${msId(t.slug, m)}: Builds after ${id.track}/${id.n} names no milestone`); continue }
         m.after.push({ track: id.track, m: dep })
       }
-      const lifted = new Set()
       for (const k of m.tickets) {
         for (const id of k.dependsOn) {
           if (id.bad) { problems.push(`${msId(t.slug, m)}: ticket ${k.n} has an unreadable Depends on entry "${id.bad}"`); continue }
-          const found = findTicket(t.slug, id)
-          if (found.length !== 1) {
-            problems.push(`${t.slug}/${m.n} ticket ${k.n}: Depends on ${id.track ? `${id.track}/` : ''}${id.n} names ${found.length ? 'several tickets' : 'no ticket'}`)
+          if (id.track !== null && id.track !== t.slug) {
+            problems.push(`${msId(t.slug, m)} ticket ${k.n}: Depends on ${id.track}/${id.n} names another track's ticket; a track waits on another only through its milestone's Builds after`)
             continue
           }
-          const dep = found[0]
-          if (dep.track === t.slug) continue
-          lifted.add(msId(dep.track, dep.milestone))
-          if (!m.after.some((a) => a.m === dep.milestone)) m.after.push({ track: dep.track, m: dep.milestone })
+          const found = findTicket(t.slug, id)
+          if (found.length !== 1) problems.push(`${t.slug}/${m.n} ticket ${k.n}: Depends on ${id.track ? `${id.track}/` : ''}${id.n} names ${found.length ? 'several tickets' : 'no ticket'}`)
         }
       }
-      if (lifted.size && layout === 'tracks') migrate.push({ milestone: msId(t.slug, m), buildsAfter: [...new Set([...m.buildsAfter.filter((id) => !id.bad).map((id) => `${id.track}/${id.n}`), ...[...lifted].sort()])] })
       if (m.state !== 'open') return
       const waits = t.milestones.slice(0, i).filter((e) => e.squash === null).map((e) => msId(t.slug, e))
       for (const a of m.after) if (a.m.squash === null) waits.push(msId(a.track, a.m))
@@ -465,7 +451,6 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
     noneOpen: all.every((m) => m.state !== 'open'),
     allLanded: all.length > 0 && all.every((m) => m.state === 'landed'),
     allTodo: all.flatMap((m) => m.tickets).every((k) => k.status === 'todo'),
-    migrate,
     problems: [...new Set(problems)],
   }
 }
@@ -473,7 +458,7 @@ export const derive = ({ tracks, layout, repos, repo = () => ({ git: false }) })
 /** The whole state of one spec, as `state` prints it. */
 export const specState = (specDir, { brain = resolve(specDir, '..', '..', '..'), useGit = true } = {}) => {
   const spec = readSpecLines(specDir)
-  const { layout, tracks } = readTracks(specDir)
+  const { tracks } = readTracks(specDir)
   const specFolder = basename(specDir)
   for (const t of tracks) t.specFolder = specFolder
   const links = readLinks(brain)
@@ -499,13 +484,12 @@ export const specState = (specDir, { brain = resolve(specDir, '..', '..', '..'),
   })
 
   const { cap, problem } = readCap(brain)
-  const derived = derive({ tracks, layout, repos: spec.repos, repo: (s) => repos.get(s) ?? { git: false } })
+  const derived = derive({ tracks, repos: spec.repos, repo: (s) => repos.get(s) ?? { git: false } })
   return {
     spec: specFolder,
     dir: specDir,
     brain,
     brainHead: useGit ? git(brain, ['rev-parse', 'HEAD']) : null,
-    layout,
     ...spec,
     cap,
     ...(problem ? { capProblem: problem } : {}),
@@ -540,10 +524,10 @@ const changed = (what, sha, root) => {
 export const ticketDigest = (ticketPath, { useGit = true } = {}) => {
   const path = resolve(ticketPath)
   const msDir = resolve(path, '..')
-  const specDir = [resolve(msDir, '..', '..'), resolve(msDir, '..', '..', '..')].find((d) => existsSync(join(d, 'spec.md')))
-  if (!specDir) throw new Error(`No spec.md above ${ticketPath}`)
+  const specDir = resolve(msDir, '..', '..', '..')
+  if (!existsSync(join(specDir, 'spec.md'))) throw new Error(`No spec.md above ${ticketPath}`)
   const brain = resolve(specDir, '..', '..', '..')
-  const { layout, tracks } = readTracks(specDir)
+  const { tracks } = readTracks(specDir)
   const links = readLinks(brain)
   const all = tracks.flatMap((t) => t.milestones.flatMap((m) => m.tickets.map((k) => ({ ...k, track: t.slug, milestone: m }))))
   const self = all.find((k) => resolve(k.milestone.dir, k.file) === path)
@@ -556,7 +540,7 @@ export const ticketDigest = (ticketPath, { useGit = true } = {}) => {
   for (const k of m.tickets) if (k.n < self.n) add(all.find((a) => a.milestone === m && a.n === k.n))
   for (const id of self.dependsOn) {
     if (id.bad) continue
-    add(all.find((a) => (layout === 'flat' && id.track === null ? true : a.track === (id.track ?? self.track)) && a.n === id.n))
+    add(all.find((a) => a.track === (id.track ?? self.track) && a.n === id.n))
   }
 
   const out = [
@@ -714,8 +698,8 @@ export const assembleReview = ({ title, fixed, head, summary, sections }) => {
 const locate = (path) => {
   const p = resolve(path)
   const msDir = /\.md$/i.test(p) ? resolve(p, '..') : p
-  const specDir = [resolve(msDir, '..', '..'), resolve(msDir, '..', '..', '..')].find((d) => existsSync(join(d, 'spec.md')))
-  if (!specDir) throw new Error(`No spec.md above ${path}`)
+  const specDir = resolve(msDir, '..', '..', '..')
+  if (!existsSync(join(specDir, 'spec.md'))) throw new Error(`No spec.md above ${path}`)
   const brain = resolve(specDir, '..', '..', '..')
   const t = readTracks(specDir).tracks.find((x) => x.milestones.some((m) => resolve(m.dir) === msDir))
   if (!t) throw new Error(`${path} is not in a milestone of ${basename(specDir)}`)
@@ -759,8 +743,7 @@ export const squash = (path, { title, details = [], key: given }) => {
   if (m.squash) return { sha: m.squash, already: true }
   if (!title) throw new Error('No --title for the squash commit')
   const spec = readSpecLines(specDir)
-  // A brain keeps its cards in notes/repos/ once MIGRATE.md's **Notes folder** has run, in repos/ before.
-  const cardPath = join(brain, ...(existsSync(join(brain, 'notes')) ? ['notes', 'repos'] : ['repos']), track, 'REPO.md')
+  const cardPath = join(brain, 'notes', 'repos', track, 'REPO.md')
   const key = commitKey(given ?? spec.key, track, existsSync(cardPath) ? read(cardPath) : null)
   const subject = key ? `${key}: ${title}` : title
   if (subject.length > 72) throw new Error(`The subject is ${subject.length} characters; the commit skill allows 72: ${subject}`)
@@ -863,7 +846,7 @@ export const contextBlock = (path, agent, { writes = [], branch: onBranch } = {}
   const also = new Set(changes
     ? [...m.buildsAfter, ...m.landsAfter].filter((id) => !id.bad && id.track && id.track !== track).map((id) => id.track)
     : agent === 'arbiter' ? contracts.flatMap((c) => c.repos).filter((s) => s !== track) : [])
-  const card = [join(brain, 'notes', 'repos', track, 'REPO.md'), join(brain, 'repos', track, 'REPO.md')].find(existsSync) ?? join(brain, 'notes', 'repos', track, 'REPO.md')
+  const card = join(brain, 'notes', 'repos', track, 'REPO.md')
   const docs = [
     ...['docs/STRUCTURE.md', 'GLOSSARY-MAP.md', 'GLOSSARY.md', 'docs/adr/', ...(agent === 'reviewer' ? ['CLAUDE.md', 'AGENTS.md'] : [])].map((f) => join(root, f)).filter((p) => existsSync(p)),
     ...(changes ? ['skills/codebase-structure/SKILL.md', 'skills/codebase-design/SKILL.md'].map((f) => join(PLUGIN, f)) : []),
@@ -949,8 +932,8 @@ export const next = (ticketPath, { commits = [], brainHead } = {}) => {
 
 /** A field of a repository's card frontmatter, or null. */
 const cardField = (brain, slug, key) => {
-  const card = [join(brain, 'notes', 'repos', slug, 'REPO.md'), join(brain, 'repos', slug, 'REPO.md')].find(existsSync)
-  const fm = card ? (/^---\r?\n([\s\S]*?)\r?\n---/.exec(read(card))?.[1] ?? '') : ''
+  const card = join(brain, 'notes', 'repos', slug, 'REPO.md')
+  const fm = existsSync(card) ? (/^---\r?\n([\s\S]*?)\r?\n---/.exec(read(card))?.[1] ?? '') : ''
   return new RegExp(`^${key}:\\s*(.*)$`, 'm').exec(fm)?.[1].trim() ?? null
 }
 
@@ -1157,6 +1140,17 @@ const main = (argv) => {
     else if (rest[i].startsWith('--')) opts[rest[i].slice(2)] = rest[++i]
     else pos.push(rest[i])
   }
+  // The brain the command works in, the first folder holding BRAIN.md above --brain or the path given, reads in
+  // the plugin's layout or not at all.
+  const brainAbove = (p) => {
+    for (let d = resolve(p); ; d = dirname(d)) {
+      if (existsSync(join(d, 'BRAIN.md'))) return d
+      if (dirname(d) === d) return null
+    }
+  }
+  const brain = [opts.brain, pos[0]].filter(Boolean).map(brainAbove).find(Boolean)
+  const behind = brain && layoutProblem(brain)
+  if (behind) throw new Error(behind)
   if (cmd === 'mark' && pos.length >= 3 && pos.length % 2 === 1) {
     const [file, ...pairs] = pos
     let md = read(file)

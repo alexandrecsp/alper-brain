@@ -4,19 +4,20 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { appendLine, assembleReview, commitKey, contextBlock, dispatch, findingMap, ids, land, mapRows, lock, markFinding, merged, next, readCap, releaseOf, releasesToOffer, resolveSpec, resumeStep, setLine, specState, squash, ticketDigest, toFix, unanswered, unlock, verify } from './sdd.mjs'
 
 const put = (path, text) => { mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, text) }
-const milestone = ({ n, phase = 'none', squash = 'none', landed = 'none', buildsAfter = 'None', landsAfter = 'None', repo }) =>
-  `# Milestone ${n}: M${n}\n\n**Delivers:** x\n\n**Done when:** y\n\n${repo ? `**Repo:** ${repo}\n\n` : `**Builds after:** ${buildsAfter}\n\n`}**Lands after:** ${landsAfter}\n\n**Phase:** ${phase}\n\n**Squash:** ${squash}\n\n**Landed:** ${landed}\n`
+const milestone = ({ n, phase = 'none', squash = 'none', landed = 'none', buildsAfter = 'None', landsAfter = 'None' }) =>
+  `# Milestone ${n}: M${n}\n\n**Delivers:** x\n\n**Done when:** y\n\n**Builds after:** ${buildsAfter}\n\n**Lands after:** ${landsAfter}\n\n**Phase:** ${phase}\n\n**Squash:** ${squash}\n\n**Landed:** ${landed}\n`
 const ticket = ({ n, status = 'todo', deps = 'None', commit = 'none' }) =>
   `# Ticket ${n}: T${n}\n\n**Milestone:** 001 M\n\n**Status:** ${status}\n\n**Depends on:** ${deps}\n\n**Commit:** ${commit}\n\n## Notes\n`
 const spec = (lines) => `# Invoice export\n\n**Repos:** api, web\n\n**Key:** None\n\n**Depends on:** None\n\n**Brain notes:** None\n${lines ?? ''}\n## Problem Statement\n`
 
 const brain = () => {
   const b = mkdtempSync(join(tmpdir(), 'sdd-'))
-  put(join(b, 'BRAIN.md'), '# Brain\n')
+  put(join(b, 'BRAIN.md'), '---\nlayout: 1\n---\n\n# Brain\n')
   return b
 }
 
@@ -52,7 +53,6 @@ test('parses ids, resume steps and unanswered escalations', () => {
 
 test('a fresh spec: api is dispatchable, web waits on the api milestone it builds after', () => {
   const st = specState(twoTracks(brain()), { useGit: false })
-  assert.equal(st.layout, 'tracks')
   assert.deepEqual(st.base, { api: 'main', web: 'main' })
   assert.equal(st.allTodo, true)
   assert.deepEqual(st.dispatchable, [{ track: 'api', milestone: '001', ticket: '001' }])
@@ -119,25 +119,27 @@ test('a Builds after also orders the landing', () => {
   assert.equal(ms(st, 'web', '001').landable, false)
 })
 
-test("a ticket's Depends on another track's ticket, from before Builds after, holds its milestone and lists its migration", () => {
+test("a ticket's Depends on naming another track's ticket is a problem: tracks wait on each other through Builds after", () => {
   const st = specState(twoTracks(brain(), { webM1: { buildsAfter: 'None' }, webT: { deps: 'api/002' } }), { useGit: false })
-  assert.deepEqual(ms(st, 'web', '001').waitsOn, ['api/002'])
-  assert.deepEqual(st.migrate, [{ milestone: 'web/001', buildsAfter: ['api/002'] }])
-  assert.deepEqual(specState(twoTracks(brain()), { useGit: false }).migrate, [])
+  assert.match(st.problems[0], /web\/001 ticket 001: Depends on api\/002 names another track's ticket/)
+  assert.deepEqual(ms(st, 'web', '001').waitsOn, [])
 })
 
-test('reads the flat layout, its track from each Repo line', () => {
+test('refuses a milestone outside a track', () => {
   const b = brain()
   const s = join(b, '.brain/specs/002-old')
   put(join(s, 'spec.md'), spec())
-  put(join(s, 'milestones/001-a/milestone.md'), milestone({ n: '001', repo: 'api' }))
-  put(join(s, 'milestones/001-a/001-t.md'), ticket({ n: '001' }))
-  put(join(s, 'milestones/002-b/milestone.md'), milestone({ n: '002', repo: 'web' }))
-  put(join(s, 'milestones/002-b/002-t.md'), ticket({ n: '002', deps: '001' }))
-  const st = specState(s, { useGit: false })
-  assert.equal(st.layout, 'flat')
-  assert.deepEqual(st.tracks.map((t) => t.slug), ['api', 'web'])
-  assert.deepEqual(ms(st, 'web', '002').waitsOn, ['api/001'])
+  put(join(s, 'milestones/001-a/milestone.md'), milestone({ n: '001' }))
+  assert.throws(() => specState(s, { useGit: false }), /holds 001-a outside a track/)
+})
+
+test('stops on a brain behind the plugin\'s layout, naming /brain-migrate', () => {
+  const b = brain()
+  const s = twoTracks(b)
+  put(join(b, 'BRAIN.md'), '# Brain\n')
+  const r = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'sdd.mjs'), 'state', s, '--no-git'], { encoding: 'utf8' })
+  assert.equal(r.status, 1)
+  assert.match(r.stderr, /this brain's layout is 0, the plugin's is 1: run \/brain-migrate$/m)
 })
 
 test('reads a release branch and the versions after it', () => {

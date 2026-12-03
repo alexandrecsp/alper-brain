@@ -4,7 +4,11 @@ Each release lists what changed for a user of the plugin. **Migrates by itself**
 
 ## 3.0.0
 
-Commands change names, so this release breaks what you type. Specs, notes and branches are unchanged. README's **Moving from 2.x** lists each old command with its new one.
+Commands change names, so this release breaks what you type. README's **Moving from 2.x** lists each old command with its new one. A brain needs `/brain-migrate` once, even when its files are already current, to gain its `layout` line.
+
+### New
+
+- **`/brain-migrate`** moves a brain from an older layout: `.sdd/` to `.brain/`, notes from `repos/` and `shared/` into `notes/`, and the old note types and missing layers, which you confirm. It is now the only place that knows an older layout: every other skill and script reads the current one and stops on any other with `run /brain-migrate`. `BRAIN.md` records the layout on a `layout: 1` line.
 
 ### Changed
 
@@ -17,6 +21,7 @@ Commands change names, so this release breaks what you type. Specs, notes and br
 ### Removed
 
 - **`/onboard`** and its tours. `/brain-explore` still drafts each contract no note records. A brain's `.brain/tours/` is no longer read: delete it when you like.
+- **Old layouts are no longer read in place.** `/brain-sync` no longer offers to move a brain into `notes/`, `/brain-setup` no longer moves a repository's `.sdd/` (it points you to `/brain-migrate`), and `recall.mjs --legacy` is gone. A spec ticketed before tracks, or a ticket whose **Depends on** names another track's ticket, is no longer read or moved: `/build` reports it as a problem.
 
 ## 2.1.0
 

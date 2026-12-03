@@ -53,15 +53,15 @@ export type Build = {
   root: string
   spec: string
   specTitle: string
-  /** The track folder the milestone sits in, its repository's slug; undefined in the flat layout. */
-  track?: string
+  /** The track folder the milestone sits in, its repository's slug. */
+  track: string
   milestone: string
   milestoneTitle: string
-  /** The repository it builds in: its track, else a flat-layout milestone's **Repo** line. */
-  repo: string | null
+  /** The repository it builds in: its track. */
+  repo: string
   phase: string
   squash: string | null
-  /** Its **Landed** commit; its Squash where milestone.md has no Landed line (an old spec); null until it lands. */
+  /** Its **Landed** commit; null until it lands. */
   landed: string | null
   /** Its **Builds after** ids, other tracks' milestones it starts building after they squash. */
   buildsAfter: string[]

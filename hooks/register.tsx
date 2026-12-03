@@ -17,7 +17,6 @@ import {
   keyOf,
   lastNote,
   listField,
-  repoField,
   repoOf,
   shortSha,
   stageOf,
@@ -79,7 +78,7 @@ const specKey = (b: { root: string; spec: string }) => `${b.root}/${b.spec}`
 // Reads one milestone as its files stand; null when its folder is gone.
 const loadBuild = async (
   $: EngineInterface,
-  ref: { root: string; spec: string; track?: string; milestone: string },
+  ref: { root: string; spec: string; track: string; milestone: string },
 ): Promise<Build | null> => {
   const dir = keyOf(ref)
   const entries = await $.fs.list(dir).catch(() => undefined)
@@ -114,11 +113,10 @@ const loadBuild = async (
     track: ref.track,
     milestone: ref.milestone,
     milestoneTitle: heading(milestoneMd).replace(/^Milestone\s+\d+:\s*/i, '') || ref.milestone,
-    repo: ref.track ?? repoField(milestoneMd),
+    repo: ref.track,
     phase: field(milestoneMd, 'Phase').toLowerCase() || 'none',
     squash,
-    // A milestone written before the Landed line ends at its squash.
-    landed: /^\*\*Landed:\*\*/m.test(milestoneMd) ? shortSha(field(milestoneMd, 'Landed')) : squash,
+    landed: shortSha(field(milestoneMd, 'Landed')),
     buildsAfter: listField(milestoneMd, 'Builds after'),
     landsAfter: listField(milestoneMd, 'Lands after'),
     findings: findingsOf(reviewMd),
@@ -151,7 +149,7 @@ const record = async ($: EngineInterface, changes: Change[]) => {
 // tracks building side by side show together, ordered by track, then by number.
 const follow = async (
   $: EngineInterface,
-  ref: { root: string; spec: string; track?: string; milestone: string },
+  ref: { root: string; spec: string; track: string; milestone: string },
   focused = true,
 ) => {
   const loaded = await loadBuild($, ref)
@@ -189,19 +187,13 @@ const follow = async (
   void $.ui.open({ id: PANE, title: TITLE })
 }
 
-// Each track's milestones in number order, by its slug: the tracks layout's
-// folders, or in the flat layout the milestones grouped by their Repo line.
+// Each track's milestones in number order, by its slug.
 const trackFolders = async ($: EngineInterface, root: string, spec: string) => {
   const base = `${root}/${spec}/milestones`
   const entries = await $.fs.list(base).catch(() => [])
   const dirs = entries.filter(entry => entry.kind === 'dir').map(entry => entry.name).sort()
-  const byTrack = new Map<string, { root: string; spec: string; track?: string; milestone: string }[]>()
+  const byTrack = new Map<string, { root: string; spec: string; track: string; milestone: string }[]>()
   for (const dir of dirs) {
-    if (/^\d{3}/.test(dir)) {
-      const repo = repoField(await $.fs.read(`${base}/${dir}/milestone.md`).catch(() => '')) ?? '—'
-      byTrack.set(repo, [...(byTrack.get(repo) ?? []), { root, spec, milestone: dir }])
-      continue
-    }
     const inner = await $.fs.list(`${base}/${dir}`).catch(() => [])
     const milestones = inner
       .filter(entry => entry.kind === 'dir' && /^\d{3}/.test(entry.name))
@@ -390,7 +382,7 @@ const refreshStatus = async ($: EngineInterface) => {
   const cost = building.reduce((sum, b) => sum + (spent[b.key]?.agentTokens ?? 0) + (spent[b.key]?.mainTokens ?? 0), 0)
   const label = (b: Build) => {
     const done = b.tickets.filter(t => t.status === 'done').length
-    return `M${b.milestone.slice(0, 3)}${b.repo === null ? '' : ` ${b.repo}`} ${done}/${b.tickets.length}`
+    return `M${b.milestone.slice(0, 3)} ${b.repo} ${done}/${b.tickets.length}`
   }
   let text: string | undefined
   if (building.length === 1 && building[0] !== undefined) {

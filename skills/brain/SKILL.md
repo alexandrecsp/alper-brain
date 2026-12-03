@@ -23,6 +23,7 @@ Each action on the brain is its own skill. A skill marked **user only** starts f
 | `brain-setup` | **User only.** Clones or creates a brain, and registers repositories in it. |
 | `brain-explore` | **User only.** Writes what a repository's code does as explored notes. |
 | `brain-sync` | **User only.** Pulls, commits the drafts the user confirms, and pushes. |
+| `brain-migrate` | **User only.** Moves a brain from an older layout to the one FORMAT.md describes, and a repository's old `.sdd/` into it. |
 
 ## Active brain
 
@@ -38,5 +39,4 @@ Skills across the plugin read these, so they live here:
 - [RECALL.md](references/RECALL.md): how to read the notes the work needs, followed by `brain-recall` and every skill that reads the domain docs.
 - [AREAS.md](references/AREAS.md): how to split a repository into areas, one sub-agent each.
 - [THEME.md](references/THEME.md): the look of every HTML page a skill writes.
-- [MIGRATE.md](references/MIGRATE.md): how to move work from an older layout.
-- `scripts/`: the notes, recall, schema, prose and timeline scripts. Run one from another skill as `node <that skill's folder>/../brain/scripts/<name>.mjs`.
+- `scripts/`: the notes, recall, schema, prose and timeline scripts, and `migrate/`, the only code that knows an older layout. Run one from another skill as `node <that skill's folder>/../brain/scripts/<name>.mjs`.

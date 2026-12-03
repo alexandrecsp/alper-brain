@@ -16,7 +16,7 @@ spec=".brain/specs/001-greeting"
 ms="$spec/milestones/demo/001-greeting"
 
 # The brain.
-printf '# Second brain\n\nEval brain.\n\n## Repositories\n\n- demo: prints a greeting\n' > BRAIN.md
+printf -- '---\nlayout: 1\n---\n\n# Second brain\n\nEval brain.\n\n## Repositories\n\n- demo: prints a greeting\n' > BRAIN.md
 printf '.brain/\nclones/\n' > .gitignore
 mkdir -p notes/repos/demo notes/authored
 cat > notes/repos/demo/REPO.md <<'EOF'

@@ -1,16 +1,23 @@
 #!/usr/bin/env node
-// Writes <brain>/timeline.json, every committed change to the notes in notes/ (or the legacy repos/ and shared/), oldest first, by the
-// brain's FORMAT.md **Timeline**. It reads git history alone, so the same history always writes the same file,
+// Writes <brain>/timeline.json, every committed change to the notes, oldest first, by the brain's FORMAT.md
+// **Timeline**. Its history holds every layout the brain ever had, so it places a path with migrate/layout.mjs's
+// pastPlaceOf, the one reader of old paths outside migrate/. It reads git history alone, so the same history always writes the same file,
 // and a conflict in it resolves by running this again.
 // Run: node timeline.mjs <brain>   (prints how many commits and changes it holds, and whether the file changed)
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { parse, listOf, placeOf } from './notes.mjs'
+import { parse, listOf } from './notes.mjs'
+import { LAYOUT, layoutProblem, pastPlaceOf as placeOf } from './migrate/layout.mjs'
 
 const brain = resolve(process.argv[2] ?? '.')
 if (!existsSync(join(brain, 'BRAIN.md'))) {
   console.error(`No BRAIN.md in ${brain}: pass the brain's folder.`)
+  process.exit(1)
+}
+const behind = layoutProblem(brain)
+if (behind) {
+  console.error(behind)
   process.exit(1)
 }
 
@@ -29,10 +36,10 @@ const log = hasCommits
   ? git(['log', '--reverse', '--no-merges', '-M', '--name-status', `--format=${RS}%H${US}%aI${US}%an${US}%s`, '--', 'notes', 'repos', 'shared']).toString('utf8')
   : ''
 
-// A note's file: an authored or explored note in either layout, never a repository's card.
+// A note's file: an authored or explored note in any layout, never a repository's card.
 const isNote = (path) => path.endsWith('.md') && ['authored', 'explored'].includes(placeOf(path)?.kind)
-// MIGRATE.md's **Notes folder** moves every note from the legacy layout into notes/: the same note, so no activity.
-const isMigration = (from, to) => placeOf(from)?.layout === 'legacy' && placeOf(to)?.layout === 'notes'
+// /brain-migrate moves every note from layout 0 into notes/: the same note, so no activity.
+const isMigration = (from, to) => placeOf(from)?.layout === 0 && placeOf(to)?.layout === LAYOUT
 
 const commits = []
 for (const block of log.split(RS).slice(1)) {

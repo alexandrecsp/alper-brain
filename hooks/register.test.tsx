@@ -231,14 +231,13 @@ test("each track's milestone shows under its own repository, though both are num
   await ui.unmount()
 })
 
-test('the fixer shows fixing in the fix phase, in a milestone still in the flat layout', async ($, on) => {
-  // A spec ticketed before tracks keeps its milestones straight under milestones/, each naming its repository on a Repo line.
-  const FLAT = 'C:/repo/.brain/specs/002-old-export/milestones/001-parse-invoices'
+test('the fixer shows fixing in the fix phase', async ($, on) => {
+  const FIXING = 'C:/repo/.brain/specs/002-old-export/milestones/billing-api/001-parse-invoices'
   const fixing: Record<string, string> = {
     'C:/repo/.brain/specs/002-old-export/spec.md': '# Spec: Old export\n\n**Key:** None\n',
-    [`${FLAT}/milestone.md`]: '# Milestone 001: Parse invoices\n\n**Repo:** billing-api\n\n**Phase:** fix\n\n**Squash:** none\n',
-    [`${FLAT}/001-read-rows.md`]: '# Ticket 001: Read rows\n\n**Status:** done\n\n**Commit:** a1b2c3d4\n',
-    [`${FLAT}/review.md`]: '# Review\n',
+    [`${FIXING}/milestone.md`]: '# Milestone 001: Parse invoices\n\n**Phase:** fix\n\n**Squash:** none\n',
+    [`${FIXING}/001-read-rows.md`]: '# Ticket 001: Read rows\n\n**Status:** done\n\n**Commit:** a1b2c3d4\n',
+    [`${FIXING}/review.md`]: '# Review\n',
   }
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.status', () => ({ value: undefined }))
@@ -253,9 +252,9 @@ test('the fixer shows fixing in the fix phase, in a milestone still in the flat 
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('tool.call', () => ({ result: {} }))
 
-  await $.tool.call({ tool: 'Read', file_path: `${FLAT}/milestone.md` })
+  await $.tool.call({ tool: 'Read', file_path: `${FIXING}/milestone.md` })
   await $.turn.start({
-    text: `## Context\n- **Works in:** billing-api at C:/work/billing-api (open), changes it\n\nFix the findings in this review: ${FLAT}/review.md`,
+    text: `## Context\n- **Works in:** billing-api at C:/work/billing-api (open), changes it\n\nFix the findings in this review: ${FIXING}/review.md`,
     turnId: 't3',
     agentId: 'a3',
   })

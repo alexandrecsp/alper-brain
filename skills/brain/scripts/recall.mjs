@@ -7,15 +7,15 @@
 // Drafts in .brain/drafts/ are listed beside the notes, marked as drafts.
 // Run: node recall.mjs <brain> [--repo <slug>]... [--layer business|application] [--type <type>]...
 //                              [--query "<words>"]... [--top <n>]
-//      node recall.mjs <brain> --legacy   (lists the notes FORMAT.md's types and layers do not yet describe)
 import { readFileSync, existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { TYPES, LAYERS, cardOf, loadBrain, parse } from './notes.mjs'
+import { layoutProblem } from './migrate/layout.mjs'
 
 // ---- Arguments
 
 const argv = process.argv.slice(2)
-const opts = { repos: [], types: [], layer: null, queries: [], top: 15, legacy: false }
+const opts = { repos: [], types: [], layer: null, queries: [], top: 15 }
 let brain = null
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i]
@@ -28,18 +28,22 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--layer') opts.layer = value()
   else if (a === '--query') opts.queries.push(value())
   else if (a === '--top') opts.top = Number(value())
-  else if (a === '--legacy') opts.legacy = true
   else if (a.startsWith('--')) fail(`unknown option ${a}`)
   else if (!brain) brain = resolve(a)
   else fail(`unexpected argument ${a}`)
 }
 function fail(message) {
   console.error(`recall: ${message}`)
-  console.error('Usage: node recall.mjs <brain> [--repo <slug>]... [--layer business|application] [--type <type>]... [--query "<words>"]... [--top <n>] | --legacy')
+  console.error('Usage: node recall.mjs <brain> [--repo <slug>]... [--layer business|application] [--type <type>]... [--query "<words>"]... [--top <n>]')
   process.exit(2)
 }
 if (!brain) fail('name the brain folder')
 if (!existsSync(join(brain, 'BRAIN.md'))) fail(`${brain} holds no BRAIN.md`)
+const behind = layoutProblem(brain)
+if (behind) {
+  console.error(behind)
+  process.exit(1)
+}
 if (opts.layer && !LAYERS.has(opts.layer)) fail(`--layer takes business or application, not ${opts.layer}`)
 for (const t of opts.types) if (!TYPES.has(t)) fail(`--type takes ${[...TYPES].join(', ')}, not ${t}`)
 if (!(opts.top > 0)) fail('--top takes a positive number')
@@ -48,27 +52,13 @@ if (!(opts.top > 0)) fail('--top takes a positive number')
 
 const { slugs, notes, drafts } = loadBrain(brain)
 
-// ---- Legacy: the notes to migrate by MIGRATE.md's **Note types**
-
-if (opts.legacy) {
-  const found = notes.flatMap((n) => {
-    const why = []
-    if (!TYPES.has(n.type)) why.push(`type ${n.type || 'missing'}`)
-    if (!LAYERS.has(n.layer)) why.push(`layer ${n.layer || 'missing'}`)
-    return why.length ? [`${n.path} · ${why.join(', ')}`] : []
-  })
-  console.log(found.length ? found.join('\n') : 'legacy: none')
-  process.exit(0)
-}
-
 // ---- Filtering
 
 const inRepos = (n) => !opts.repos.length || n.repos.some((r) => opts.repos.includes(r))
 const contracts = notes.filter((n) => n.type === 'contract' && !n.superseded && inRepos(n))
-// A note with no layer yet is kept under either layer, so a brain not yet migrated still recalls in full.
 const fits = (n) =>
   n.type !== 'contract' && inRepos(n)
-  && (!opts.layer || n.layer === opts.layer || !LAYERS.has(n.layer))
+  && (!opts.layer || n.layer === opts.layer)
   && (!opts.types.length || opts.types.includes(n.type))
 const pool = [...notes, ...drafts].filter(fits)
 
@@ -159,7 +149,7 @@ const out = [`brain: ${brain.replace(/\\/g, '/')}`]
 if (!opts.repos.length) {
   out.push('cards:')
   for (const s of slugs) {
-    const { body } = parse(readFileSync(join(brain, cardOf(brain, s)), 'utf8'))
+    const { body } = parse(readFileSync(join(brain, cardOf(s)), 'utf8'))
     const summary = body.split('\n').find((l) => l.trim()) ?? ''
     out.push(`  ${s} · ${summary.length > 200 ? `${summary.slice(0, 200)}…` : summary}`)
   }

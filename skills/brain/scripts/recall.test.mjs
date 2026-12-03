@@ -15,7 +15,7 @@ const card = (slug, summary) => `---\nslug: ${slug}\nremote: local only\n---\n\n
 // A notes/ brain on `api` and `web`, with notes of both layers, a contract between them, and a draft.
 const brain = () => {
   const b = mkdtempSync(join(tmpdir(), 'brain-recall-'))
-  put(join(b, 'BRAIN.md'), '# Brain\n')
+  put(join(b, 'BRAIN.md'), '---\nlayout: 1\n---\n\n# Brain\n')
   put(join(b, 'notes/repos/api/REPO.md'), card('api', 'Charges customers and emits invoice events.'))
   put(join(b, 'notes/repos/web/REPO.md'), card('web', 'The customer web app.'))
   const authored = (name, fm, body) => put(join(b, `notes/authored/${name}.md`), note({ name, ...fm }, body))
@@ -60,13 +60,11 @@ test('--repo keeps the notes on that repository, lists the contracts on it, and 
   assert.deepEqual(paths(section(r.out, 'notes')), ['notes/authored/web-dark-mode.md'])
 })
 
-test('--layer keeps that layer and a note with no layer yet, while a contract is listed under either layer', () => {
-  const b = brain()
-  put(join(b, 'notes/authored/api-unlayered.md'), note({ name: 'api-unlayered', description: 'Not migrated yet', type: 'how-to', repos: '[api]' }))
-  const r = recall(b, '--repo', 'api', '--layer', 'business')
+test('--layer keeps that layer, while a contract is listed under either layer', () => {
+  const r = recall(brain(), '--repo', 'api', '--layer', 'business')
   assert.equal(r.status, 0, r.err)
   assert.deepEqual(paths(section(r.out, 'contracts on api')), ['notes/authored/invoice-event-contract.md'])
-  assert.deepEqual(paths(section(r.out, 'notes (business)')), ['notes/authored/api-refund-limit.md', 'notes/authored/api-unlayered.md', 'notes/repos/api/explored/api-invoices.md'])
+  assert.deepEqual(paths(section(r.out, 'notes (business)')), ['notes/authored/api-refund-limit.md', 'notes/repos/api/explored/api-invoices.md'])
 })
 
 test('--query ranks the matching notes best first and leaves out the ones it does not match', () => {
@@ -101,12 +99,13 @@ test('leaves out a superseded decision and lists the decision that replaced it',
   assert.match(lines[0], /supersedes api-refund-v1$/)
 })
 
-test('--legacy lists the notes whose type or layer FORMAT.md does not describe', () => {
+test('stops on a brain behind the plugin\'s layout, naming /brain-migrate', () => {
   const b = brain()
-  put(join(b, 'notes/authored/api-gotcha.md'), note({ name: 'api-gotcha', description: 'Old', type: 'gotcha', repos: '[api]' }))
-  const r = recall(b, '--legacy')
-  assert.equal(r.status, 0)
-  assert.equal(r.out.trim(), 'notes/authored/api-gotcha.md · type gotcha, layer missing')
+  put(join(b, 'BRAIN.md'), '# Brain\n')
+  const r = recall(b)
+  assert.equal(r.status, 1)
+  assert.equal(r.out, '')
+  assert.match(r.err, /: this brain's layout is 0, the plugin's is 1: run \/brain-migrate$/m)
 })
 
 test('rejects an unknown layer with a usage error', () => {

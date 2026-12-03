@@ -57,9 +57,7 @@ Once squashed, a milestone is unlanded and resumes in LAND.md, which writes `lan
 ## Process
 
 1. **Start the call.**
-   - Run `sdd state <spec-id> --brain <the active brain>`, which resolves the id by [SPEC-ID.md](../to-spec/references/SPEC-ID.md), or, without one, `sdd state <spec-folder>` with the spec folder from this conversation. When it fails to resolve, report it and stop. With `--abandon <reason>`, follow [STOPPED.md](references/STOPPED.md)'s **Abandon a spec** instead. When `abandoned` is set, report it and stop.
-   - When `layout` is `flat`, move the milestones into tracks by [MIGRATE.md](../brain/references/MIGRATE.md)'s **Tracks** first, then run `state` again.
-   - When `migrate` is set, its milestones still wait on another track through a ticket's **Depends on**, as specs ticketed before **Builds after** do: move each wait onto its milestone by MIGRATE.md's **Builds after**, then run `state` again.
+   - Run `sdd state <spec-id> --brain <the active brain>`, which resolves the id by [SPEC-ID.md](../to-spec/references/SPEC-ID.md), or, without one, `sdd state <spec-folder>` with the spec folder from this conversation. When it fails, report its error and stop. With `--abandon <reason>`, follow [STOPPED.md](references/STOPPED.md)'s **Abandon a spec** instead. When `abandoned` is set, report it and stop.
    - When `noneOpen`, claim the repositories by **Locks**, then follow LAND.md's **When no milestone is open** instead.
    - Check the repository of every track holding an open or unlanded milestone, and claim them by **Locks**. Then ask the user, in one message, whatever the call's arguments and this conversation have not already answered:
      - whether the build holding each repository a `held:` line names has stopped, so this call takes it over;
@@ -71,7 +69,7 @@ Once squashed, a milestone is unlanded and resumes in LAND.md, which writes `lan
    - Stop until every repository is claimed, linked, open and clean, and every Offer has the user's pick. Add each repository's base to the **Base** line by **Branches**, except one picked at an Offer, which step 2 sets and records, and write each answer the user gave by step 7's form, with the reason `decided by the user`, adding step 7's Notes bullet to each ticket the answer builds differently from. Record each ticket the user built by hand by STOPPED.md's **Built by hand**.
    - The **cap** is `state`'s `cap`; when `capProblem` is set, tell the user.
 
-   Done when the spec is in tracks with no `migrate`, every repository the call changes is claimed, linked, open and clean and has its base or the user's pick for it, you hold the cap and who decides escalations, every escalated finding at `ask` has its Answer or the user left it for later or to the arbiter, and `state` gives each track's next step.
+   Done when every repository the call changes is claimed, linked, open and clean and has its base or the user's pick for it, you hold the cap and who decides escalations, every escalated finding at `ask` has its Answer or the user left it for later or to the arbiter, and `state` gives each track's next step.
 
 2. **Check the dependencies.** Skip the check unless `allTodo` and `state` lists `dependencies`: otherwise an earlier call already ran it, or the spec has none. Check each by [DEPENDENCIES.md](references/DEPENDENCIES.md). Then, checked or skipped, set each base picked at step 1 by RELEASE.md's **Set the base**, only now so it holds what the dependencies landed, and run `state` again when you set one. Done when every dependency has landed, every Relies On bullet that names it holds and every base picked is recorded, or the call stopped.
 

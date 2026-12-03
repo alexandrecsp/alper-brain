@@ -7,7 +7,7 @@ export type Change = Omit<LogEntry, 'at'>
 
 /** How the log names a milestone: its repository and number, `billing-api M001`. */
 export const nameOf = (b: Pick<Build, 'repo' | 'milestone'>) =>
-  `${b.repo === null ? '' : `${b.repo} `}M${b.milestone.slice(0, 3)}`
+  `${b.repo} M${b.milestone.slice(0, 3)}`
 
 /** The changes from `before` to `after`, oldest first; none for a milestone read the first time. */
 export const changesOf = (before: Build | undefined, after: Build): Change[] => {

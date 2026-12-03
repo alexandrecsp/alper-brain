@@ -13,10 +13,10 @@ const note = (fm, body = 'A fact.') => `---\n${Object.entries(fm).filter(([, v])
 const card = (slug) => `---\nslug: ${slug}\nremote: local only\n---\n\nThe ${slug} repository.\n`
 
 // A brain in the notes/ layout with the repositories `api` and `web` registered.
-const brain = (layout = 'notes') => {
+const brain = () => {
   const b = mkdtempSync(join(tmpdir(), 'brain-schema-'))
-  put(join(b, 'BRAIN.md'), '# Brain\n')
-  for (const s of ['api', 'web']) put(join(b, layout === 'notes' ? `notes/repos/${s}/REPO.md` : `repos/${s}/REPO.md`), card(s))
+  put(join(b, 'BRAIN.md'), '---\nlayout: 1\n---\n\n# Brain\n')
+  for (const s of ['api', 'web']) put(join(b, `notes/repos/${s}/REPO.md`), card(s))
   return b
 }
 const schema = (b, ...files) => {
@@ -102,16 +102,19 @@ test('checks a draft as the note it lands as, and needs its target and action', 
   assert.match(bad.out, /api-bad\.md: action is "rewrite"; it is one of record, update, supersede, delete/)
 })
 
-test('in the legacy layout, a shared/ note needs repos and a note beside its card takes none', () => {
-  const b = brain('legacy')
-  put(join(b, 'repos/api/api-retry.md'), note({ ...good, repos: undefined }))
-  put(join(b, 'shared/invoice-contract.md'), note({ name: 'invoice-contract', description: 'X', type: 'contract', layer: 'application', repos: '[api, web]' }))
-  const clean = schema(b)
-  assert.equal(clean.status, 0, clean.out)
-  put(join(b, 'shared/invoice-flow.md'), note({ name: 'invoice-flow', description: 'X', type: 'concept', layer: 'business' }))
-  put(join(b, 'repos/web/web-x.md'), note({ name: 'web-x', description: 'X', type: 'concept', layer: 'business', repos: '[web]' }))
-  const r = schema(b)
-  assert.equal(r.status, 1)
-  assert.match(r.out, /shared\/invoice-flow\.md: a shared note needs repos/)
-  assert.match(r.out, /repos\/web\/web-x\.md: repos belongs on a shared\/ note only/)
+test('stops on a brain behind the plugin\'s layout: no line, a .sdd/ folder, or a draft bound for an old path', () => {
+  const noLine = brain()
+  put(join(noLine, 'BRAIN.md'), '# Brain\n')
+  const sdd = brain()
+  mkdirSync(join(sdd, '.sdd'))
+  const oldDraft = brain()
+  put(join(oldDraft, '.brain/drafts/api-retry.md'), note({ ...good, target: 'repos/api/api-retry.md', action: 'record' }))
+  for (const b of [noLine, sdd, oldDraft]) {
+    const r = schema(b)
+    assert.equal(r.status, 1)
+    assert.match(r.err, /: this brain's layout is 0, the plugin's is 1: run \/brain-migrate$/m)
+  }
+  const ahead = brain()
+  put(join(ahead, 'BRAIN.md'), '---\nlayout: 2\n---\n')
+  assert.match(schema(ahead).err, /this brain's layout is 2, the plugin's is 1: update the plugin$/m)
 })

@@ -1,6 +1,5 @@
 // Reading the files to-spec writes into the brain's .brain/ and /build updates:
 // .brain/specs/NNN-<spec>/milestones/<repo>/NNN-<milestone>/{milestone.md, review.md, NNN-<ticket>.md}
-// A spec ticketed before tracks has no <repo> folder: its milestones sit straight under milestones/.
 
 import type { Build, Findings, Job, TrackState } from '../types'
 
@@ -8,8 +7,8 @@ import type { Build, Findings, Job, TrackState } from '../types'
 export type SddRef = {
   root: string
   spec: string
-  /** The track folder the milestone sits in, its repository's slug; undefined in the flat layout. */
-  track?: string
+  /** The track folder the milestone sits in, its repository's slug. */
+  track: string
   milestone: string
   ticket?: string
   isReview: boolean
@@ -17,7 +16,7 @@ export type SddRef = {
 
 // A track folder is a repo slug, so it never starts with a milestone's three digits.
 const SDD_PATH =
-  /((?:[A-Za-z]:)?[\\/][^\s`'"()<>]*?[\\/])?\.brain[\\/]specs[\\/](\d{3}[\w.-]*)[\\/]milestones[\\/](?:((?!\d{3})[\w.-]+)[\\/])?(\d{3}[\w.-]*)(?:[\\/](?:(\d{3})[\w.-]*\.md|(review)\.md))?/g
+  /((?:[A-Za-z]:)?[\\/][^\s`'"()<>]*?[\\/])?\.brain[\\/]specs[\\/](\d{3}[\w.-]*)[\\/]milestones[\\/]((?!\d{3})[\w.-]+)[\\/](\d{3}[\w.-]*)(?:[\\/](?:(\d{3})[\w.-]*\.md|(review)\.md))?/g
 
 /**
  * The milestone a text points into, preferring a path that names a ticket,
@@ -33,15 +32,15 @@ export const findRef = (text: string, cwd: string): SddRef | undefined => {
   return {
     root: `${prefix}.brain/specs`,
     spec: best[2] ?? '',
-    track: best[3],
+    track: best[3] ?? '',
     milestone: best[4] ?? '',
     ticket: best[5],
     isReview: best[6] !== undefined,
   }
 }
 
-export const keyOf = (ref: { root: string; spec: string; track?: string; milestone: string }) =>
-  `${ref.root}/${ref.spec}/milestones/${ref.track === undefined ? '' : `${ref.track}/`}${ref.milestone}`
+export const keyOf = (ref: { root: string; spec: string; track: string; milestone: string }) =>
+  `${ref.root}/${ref.spec}/milestones/${ref.track}/${ref.milestone}`
 
 /** A `**Name:** value` line's value, without backticks; '' when absent. */
 export const field = (md: string, name: string) => {
@@ -56,13 +55,6 @@ export const field = (md: string, name: string) => {
  */
 export const repoOf = (brief: string) =>
   /\*\*Works in:\*\*\s*`?([\w.-]+)`?\s+at\s/.exec(brief)?.[1]
-
-/** A flat-layout milestone's **Repo** line, or null when it names none. */
-export const repoField = (md: string) => {
-  const repo = field(md, 'Repo')
-
-  return repo === '' || /^none$/i.test(repo) ? null : repo
-}
 
 export const heading = (md: string) => (/^#\s+(.*)$/m.exec(md)?.[1] ?? '').trim()
 

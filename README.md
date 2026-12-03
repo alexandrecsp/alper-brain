@@ -34,7 +34,7 @@ The skills then show up as `/alper-brain:<name>`. Below they are written by thei
 ## Getting started
 
 1. **Create or clone a brain.** Run `/brain-setup` anywhere. It clones your team's brain or creates one, and tells you to launch Claude in it from then on.
-2. **Register each repository.** In the brain, with a repository open (`/add-dir <path>`), run `/brain-setup` again. It writes the repository's card (commit key, unit and e2e commands), settles its layout in `docs/STRUCTURE.md`, points its `CLAUDE.md` or `AGENTS.md` at the layout and the glossary, and moves its old `.sdd/` into the brain if it has one.
+2. **Register each repository.** In the brain, with a repository open (`/add-dir <path>`), run `/brain-setup` again. It writes the repository's card (commit key, unit and e2e commands), settles its layout in `docs/STRUCTURE.md`, and points its `CLAUDE.md` or `AGENTS.md` at the layout and the glossary.
 3. **Link the rest.** `/brain-link` finds this machine's clones of every registered repository.
 4. **Explore them.** `/brain-explore` writes what each linked repository does into the brain, so teammates who never clone the code can ask about it. `/brain-sync` shares the notes.
 5. **Look around.** `/brain-status` reports everything in flight, `/brain-view` opens the brain page, and `/brain-ask <question>` answers questions that cross repositories.
@@ -80,7 +80,7 @@ When another **in-flight** spec (one not landed yet) changes the same modules, o
 
 The agent then breaks the work into ordered **milestones**, and each milestone into **tickets**:
 
-- A milestone is an increment that leaves the code working and tested, with a check the builder can run. It builds in **one repository**, since it is built, checked and squashed inside one git history. A spec's milestones sit in one **track** per repository, the folder `milestones/<repo>/`: each track numbers its milestones and tickets from `001`, and builds them in that order. A ticket names one it builds on in its own track by number, and one in another track as `<repo>/NNN`.
+- A milestone is an increment that leaves the code working and tested, with a check the builder can run. It builds in **one repository**, since it is built, checked and squashed inside one git history. A spec's milestones sit in one **track** per repository, the folder `milestones/<repo>/`: each track numbers its milestones and tickets from `001`, and builds them in that order. A ticket names the tickets it builds on in its own track, by number; a milestone that waits on another track names that track's milestone on its **Builds after** line, as `<repo>/NNN`.
 - A ticket is a **tracer bullet**: a thin vertical slice through every layer it needs, verifiable at a confirmed seam, and small enough for one agent with a fresh context. Prefactoring tickets come first. Wide mechanical refactors follow `WIDE-REFACTOR.md` so each batch stays green.
 - A **contract change** between repositories follows `CONTRACT-CHANGE.md`: the producer adds the new shape beside the old one, each consumer moves over in its own milestone, then the producer removes the old shape. Every step leaves every repository working, since repositories deploy on their own schedules. Each consumer's move builds beside the producer's, against the shape the spec pins, and a **Lands after** line holds the order they land in; before the move squashes, the build checks its fakes against the producer's code.
 
@@ -179,11 +179,11 @@ Open it with `/workshop`; it also opens by itself when a sub-agent starts or a m
 
 ## The brain
 
-Each action on the brain is its own skill, so `/brain-` lists them all. Only you start `/brain-setup`, `/brain-explore` and `/brain-sync`, since they commit, push, or start many sub-agents. The agent starts the others on its own when the work calls for them, and you can also ask for one in words. Any of them takes `@<brain>` to pick a brain when several are open.
+Each action on the brain is its own skill, so `/brain-` lists them all. Only you start `/brain-setup`, `/brain-explore`, `/brain-sync` and `/brain-migrate`, since they commit, push, or start many sub-agents. The agent starts the others on its own when the work calls for them, and you can also ask for one in words. Any of them takes `@<brain>` to pick a brain when several are open.
 
 | Command | What it does |
 |---|---|
-| `/brain-setup` | Clones or creates a brain, then registers a repository in it: its card, its layout, its agent-file section, and its old `.sdd/` moved over. Run it once per brain on each machine, then once per repository. |
+| `/brain-setup` | Clones or creates a brain, then registers a repository in it: its card, its layout and its agent-file section. Run it once per brain on each machine, then once per repository. |
 | `/brain-link` | Finds this machine's clone of each registered repository and records where it is. Linking opens nothing. |
 | `/brain-explore [<repo>]` | Reads a repository's default branch, one scribe sub-agent per area in parallel, and writes what it does as notes a product owner or a newcomer can read without the code: a `feature` note per capability with its rules, `concept` notes for its flows and data, and an overview in its card. Each note is stamped with the commit it was read at. Without a repository, it explores every linked one whose notes are missing or behind. A rerun reads only the areas that changed. |
 | `/brain-status` | Every repository (unlinked, linked or open, dirty, unpushed, and whether its explored notes are behind) and every in-flight spec with its state, risks first: blocked or failed builds, specs waiting on a dependency, and contract changes whose consumers the spec leaves out. It also lists landed specs whose PRs have not merged, and the spec that claims each repository. |
@@ -192,6 +192,7 @@ Each action on the brain is its own skill, so `/brain-` lists them all. Only you
 | `/brain-recall` | Reads the notes bearing on the current work. Skills do this on their own. |
 | `/brain-remember <fact>` | Drafts a note for the next `/brain-sync` to propose and commit. |
 | `/brain-sync` | Pulls with rebase, consolidates the notes drafted on this machine (you confirm each) and commits them, asking once per repository for a commit key, updates the timeline, then pushes. Nothing is pushed until you run it. |
+| `/brain-migrate` | Moves a brain from an older layout to the current one, when a skill stops with `run /brain-migrate`: what a rule decides by script, and the rest (each note's layer, old `topic` notes, name clashes) with you. It also moves a repository's old `.sdd/` into the brain. One commit; each teammate runs it once after they pull. See **Moving an older brain**. |
 
 Each note holds one fact: frontmatter with `name`, a one-line `description`, a `type` (`feature`, `concept`, `decision`, `how-to`, `contract`) and a `layer` (`business` for what the product does and why, `application` for how the system is built), then the fact, linked to related notes with `[[name]]`. A note is **authored**, holding what the code cannot tell you (a reason, a trap, a contract), or **explored**, holding what the code does, for teammates who never open it. Explored notes carry the commit they were read at, so `/brain-ask` and `/brain-status` can say when they fall behind. Teammates who don't code need to clone only the brain. Recall runs `skills/brain/scripts/recall.mjs`, which filters the notes by repository and layer and ranks them against the work, so a skill reads a short list instead of every note. Obsidian can open the brain as a vault.
 
@@ -243,9 +244,11 @@ The pipeline skills (`to-spec`, `build`), `refactor`, `pr`, `/brain-setup`, `/br
 
 ## Moving from alper-skills
 
-Install alper-brain in place of alper-skills, then run `/brain-setup` in a brain with each repository open. Setup moves the repository's `.sdd/` into the brain's: each spec keeps its folder name unless its number is taken (then it is renumbered, and its branches renamed), gains its **Repos** line, its milestones move into that repository's track, and its research and refactor reports come along (its tours stay behind). The commit key from `.brain/settings.json` moves to the repository's card, and the **Spec workflow** section of its agent file is removed. The dashboard and the graph page are now the one brain page, `/brain-view`. The alper-flow mod is built in as the workshop pane, opened with `/workshop`: uninstall `alper-flow@alper-mods`.
+Install alper-brain in place of alper-skills, then run `/brain-setup` in a brain with each repository open, then `/brain-migrate`. It moves each repository's `.sdd/` into the brain's: each spec keeps its folder name unless its number is taken (then it is renumbered, and its branches renamed), gains its **Repos** line, its milestones move into that repository's track, and its research and refactor reports come along (its tours stay behind). Setup asks for the commit key again, and removes the **Spec workflow** section of the repository's agent file. The dashboard and the graph page are now the one brain page, `/brain-view`. The alper-flow mod is built in as the workshop pane, opened with `/workshop`: uninstall `alper-flow@alper-mods`.
 
-A spec ticketed before tracks keeps its milestones straight under `milestones/`, each naming its repository on a **Repo** line. The brain page and the workshop pane read it as it is, and the next `/build` on it moves it into tracks first: it renumbers each track's milestones and tickets from `001`, rewrites the **Depends on** lines and renames the milestone branches. A PR branch (`sdd/<spec>/pr-M<NNN>`) keeps its old number. A spec whose tickets depend on another track's tickets, from before **Builds after**, has those waits moved onto its milestones the same way.
+## Moving an older brain
+
+A brain records its layout on a `layout` line in `BRAIN.md`. Every skill reads only the current layout, and stops on any other with `run /brain-migrate`. `/brain-migrate` moves the brain: its local folder from `.sdd/` to `.brain/`, its notes from `repos/` and `shared/` into `notes/`, and the old note types `gotcha` and `topic`, with a layer for each note, which you confirm. It commits the move once; each teammate runs it once after they pull, for their own machine's part. A spec ticketed before tracks, with its milestones straight under `milestones/`, is no longer read.
 
 ## Repository layout
 

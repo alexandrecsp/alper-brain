@@ -16,7 +16,7 @@ const card = (slug) => `---\nslug: ${slug}\nremote: local only\n---\n\nThe ${slu
 // A git repository holding a brain, with a commit helper that stamps a fixed author and date.
 const brain = () => {
   const b = mkdtempSync(join(tmpdir(), 'brain-timeline-'))
-  put(join(b, 'BRAIN.md'), '# Brain\n')
+  put(join(b, 'BRAIN.md'), '---\nlayout: 1\n---\n\n# Brain\n')
   let day = 0
   const git = (...a) => {
     const date = `2026-11-${String(day + 1).padStart(2, '0')}T10:00:00+02:00`
@@ -103,7 +103,7 @@ test('skips the notes-folder migration\'s renames, and reads the legacy notes be
   put(join(b, 'repos/api/explored/api-invoices.md'), note({ name: 'api-invoices', description: 'Invoices', type: 'feature', layer: 'business', explored: 'a1b2c3d' }))
   put(join(b, 'shared/invoice-contract.md'), note({ name: 'invoice-contract', description: 'The invoice event', type: 'contract', layer: 'application', repos: '[api, web]' }))
   commit('Records the legacy notes')
-  // MIGRATE.md's **Notes folder**: move every card and note into notes/, adding repos to a note from repos/<slug>/.
+  // /brain-migrate's notes-folder step: move every card and note into notes/, adding repos to a note from repos/<slug>/.
   mkdirSync(join(b, 'notes/repos/api/explored'), { recursive: true })
   mkdirSync(join(b, 'notes/authored'), { recursive: true })
   git('mv', 'repos/api/REPO.md', 'notes/repos/api/REPO.md')

@@ -6,7 +6,7 @@ The shape of the second brain: the team's notes on every repository, shared, and
 
 ```
 <brain>/
-├── BRAIN.md                              ← what the brain is, how to join, the repositories it covers
+├── BRAIN.md                              ← what the brain is, how to join, the repositories it covers; its `layout` line
 ├── .gitignore                            ← holds `.brain/`
 ├── timeline.json                         ← every change to the notes, by **Timeline**
 ├── notes/                                ← every note, and the cards
@@ -34,7 +34,7 @@ The shape of the second brain: the team's notes on every repository, shared, and
 
 Everything outside `.brain/` is the team's and is committed. `.brain/` is this machine's and never leaves it: what it learns reaches the team only as notes.
 
-A brain without `notes/` has the **legacy layout**: cards and authored notes in `repos/<slug>/`, explored notes in `repos/<slug>/explored/`, and authored notes spanning several repositories in `shared/`. The brain skill's scripts and the brain page read either layout; [`brain-sync`](../../brain-sync/SKILL.md) moves a legacy brain into `notes/` by [MIGRATE.md](MIGRATE.md)'s **Notes folder**. Until it has, read each path in this reference in its legacy form.
+`BRAIN.md` opens with a frontmatter block holding `layout: 1`: the number of the layout this reference describes, the `LAYOUT` of the brain skill's `scripts/migrate/layout.mjs`. A change to the layout raises the number. A brain whose line names a lower number, or has no line, is **behind**; so is one whose machine still holds an older local shape, which only that script knows.
 
 ## The open session
 
@@ -42,7 +42,9 @@ The user works from the brain: it is one of the session's **working directories*
 
 A machine can hold several brains. Each one is a separate **knowledge base**, with its own notes, remote and `.brain/`: whatever the user keeps apart, such as a company, a client or a field. Brains are **isolated**: a run reads and writes one brain only, and never carries a note, spec or path from one brain into another. A **brain name** is the last segment of the brain's `git remote get-url origin` without `.git`, else its folder's name, in kebab-case.
 
-The **active brain** is the open folder holding `BRAIN.md`. When several are open, it is the one the user names in this conversation (such as `@side-projects` in a command's arguments), or else the one holding the primary working directory; failing both, ask the user once per conversation. When none is open, the session has no brain: a skill stops and tells the user to launch Claude in the brain's folder or run `/add-dir <brain>`, or to run `/brain-setup` when they have no brain yet; only `commit`, `tdd` and `diagnose` run instead, by **With no brain open** in **The working repository**. When the active brain holds a `.sdd/` folder at its root, the old name of `.brain/`, rename it by [MIGRATE.md](MIGRATE.md)'s **The brain's `.sdd/`** before reading or writing anything in `.brain/`.
+The **active brain** is the open folder holding `BRAIN.md`. When several are open, it is the one the user names in this conversation (such as `@side-projects` in a command's arguments), or else the one holding the primary working directory; failing both, ask the user once per conversation. When none is open, the session has no brain: a skill stops and tells the user to launch Claude in the brain's folder or run `/add-dir <brain>`, or to run `/brain-setup` when they have no brain yet; only `commit`, `tdd` and `diagnose` run instead, by **With no brain open** in **The working repository**.
+
+Every script that opens a brain checks its `layout` line first. When a script prints a line holding `this brain's layout is`, show that line to the user and stop: a brain that is behind moves only by [`/brain-migrate`](../../brain-migrate/SKILL.md), which the user runs, and a brain ahead of the plugin needs the plugin updated.
 
 ## Repositories
 
@@ -212,7 +214,7 @@ An explored note is **current** while the repository's default branch still poin
 ] }
 ```
 
-A change's `action` is `recorded`, `updated`, `superseded` (a decision's `status` turned `superseded`), `deleted` or `moved` (git sees the file at a new path, the old one in `from`; `note` is the name at the new path). A commit that changes no note is left out, and so is every card. The move of a legacy brain into `notes/` changes no note, so its renames are left out too.
+A change's `action` is `recorded`, `updated`, `superseded` (a decision's `status` turned `superseded`), `deleted` or `moved` (git sees the file at a new path, the old one in `from`; `note` is the name at the new path). A commit that changes no note is left out, and so is every card. The history also holds the paths of older layouts, which only `scripts/migrate/layout.mjs`'s `pastPlaceOf` reads; `/brain-migrate`'s move into `notes/` changes no note, so its renames are left out too.
 
 ## Settings
 
@@ -226,9 +228,7 @@ A change's `action` is `recorded`, `updated`, `superseded` (a decision's `status
 
 Specs live in `.brain/specs/`, numbered `NNN` in one sequence across every repository: [SPEC-ID.md](../../to-spec/references/SPEC-ID.md) resolves the short forms users type. A spec can change several repositories.
 
-A spec's milestones sit in one **track** per repository it changes: the folder `milestones/<slug>/`, whose name is the repository every milestone in it builds in. A track numbers its milestones `001` upwards, and its tickets `001` upwards across those milestones, and builds and lands them in number order. A number names a milestone or ticket inside its own track; from anywhere else, write `<slug>/NNN`. Tracks wait on each other only at milestones: a ticket's **Depends on** of `003, 004` names tickets of its own track, and a milestone's **Builds after** of `web-app/002` names `web-app`'s milestone `002`. A spec ticketed before **Builds after** may hold `<slug>/NNN` in a ticket's **Depends on**; `build` moves it onto the milestone, by [MIGRATE.md](MIGRATE.md)'s **Builds after**.
-
-A spec ticketed before tracks has the **flat layout**: its milestones sit straight under `milestones/`, numbered across the spec, and each one's track is the slug on its `**Repo:**` line. In it a milestone's number, and the number of its `sdd/<spec-folder>/M<NNN>` branch, run across the whole spec. Skills read both layouts; `build` alone moves a flat spec into tracks, by [MIGRATE.md](MIGRATE.md)'s **Tracks**, before it builds.
+A spec's milestones sit in one **track** per repository it changes: the folder `milestones/<slug>/`, whose name is the repository every milestone in it builds in. A track numbers its milestones `001` upwards, and its tickets `001` upwards across those milestones, and builds and lands them in number order. A number names a milestone or ticket inside its own track; from anywhere else, write `<slug>/NNN`. Tracks wait on each other only at milestones: a ticket's **Depends on** of `003, 004` names tickets of its own track, and a milestone's **Builds after** of `web-app/002` names `web-app`'s milestone `002`.
 
 | Line | In | Holds |
 |---|---|---|
@@ -239,8 +239,8 @@ A spec ticketed before tracks has the **flat layout**: its milestones sit straig
 | **Landed** | `spec.md` | one `<slug>@<SHA>` entry per repository, written once every milestone has landed |
 | **Merged** | `spec.md` | one `<slug>@<SHA>` entry per repository whose remote holds the spec's work: the commit on `origin/<base>` that holds the repository's last landing, written by `pr --merged`. Absent until the first merge |
 | **Abandoned** | `spec.md` | the user's reason the spec will never be built, under its **Key** line, by [IN-FLIGHT.md](../../to-spec/references/IN-FLIGHT.md); absent otherwise |
-| **Builds after** | `milestone.md` | the milestones of other tracks it starts building after they squash, and reaches its base after, as `<slug>/NNN` ids, or `None`. Absent in the flat layout |
-| **Lands after** | `milestone.md` | the milestones of other tracks it reaches its base after while building beside them, as `<slug>/NNN` ids, or `None`; only a contract change's order writes them. Absent in the flat layout |
+| **Builds after** | `milestone.md` | the milestones of other tracks it starts building after they squash, and reaches its base after, as `<slug>/NNN` ids, or `None` |
+| **Lands after** | `milestone.md` | the milestones of other tracks it reaches its base after while building beside them, as `<slug>/NNN` ids, or `None`; only a contract change's order writes them |
 | **Landed** | `milestone.md` | the SHA its squash became on its repository's base once it landed, or `none` |
 
 A spec is **landed** when its `spec.md` has a **Landed** line, and **in flight** while it has neither a **Landed** nor an **Abandoned** line. A landed spec is **merged** once its **Merged** line names every repository of its **Landed** line whose card has a remote; a repository whose card says `local only` needs no entry. Each repository holds the spec's branches under the spec folder's name: `sdd/<spec-folder>/spec`, and `sdd/<spec-folder>/M<NNN>` for each milestone of its track.
